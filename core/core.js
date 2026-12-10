@@ -1,0 +1,347 @@
+/* =====================================================================
+   線上展覽核心（所有展區共用）
+   負責：3D 場景、總覽與飛入、走動與碰撞、畫作與展品卡、小地圖。
+   各展區「不需要」改這個檔案：展區內容寫在 zones/<展區>/zone.js，
+   用 Exhibit.zone('zone-x', {...}) 註冊；展區放在哪裡寫在 layout.js。
+   說明請看 README.md。
+   ===================================================================== */
+(function () {
+'use strict';
+const PI = Math.PI;
+const SERIF = '"Noto Serif TC","Songti TC","PMingLiU",serif';
+const SANS = '"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif';
+const defs = {};
+const Exhibit = window.Exhibit = {
+  SERIF, SANS,
+  /** 註冊一個展區。id 要和 layout.js 裡的 id 一樣。 */
+  zone(id, def) { defs[id] = def; },
+  /** 取得圖片網址（打包成單一檔案時會換成內嵌圖片）。 */
+  asset(p) { return (window.EXHIBIT_ASSETS && window.EXHIBIT_ASSETS[p]) || p; },
+  /** 在畫面上方顯示一行提示。 */
+  toast(msg) { toast(msg); },
+  start
+};
+const $ = s => document.querySelector(s);
+const ease = t => t < .5 ? 4 * t * t * t : 1 - ((-2 * t + 2) ** 3) / 2;
+const wrap = a => ((a + PI) % (2 * PI) + 2 * PI) % (2 * PI) - PI;
+let toastT;
+function toast(s) { const el = $('#toast'); el.textContent = s; el.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => el.style.opacity = 0, 2800); }
+function fitFont(c, txt, weight, size, family, maxW) { let s = size; c.font = `${weight} ${s}px ${family}`; while (c.measureText(txt).width > maxW && s > 10) { s -= 2; c.font = `${weight} ${s}px ${family}`; } }
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
+function start() {
+  const LAYOUT = window.EXHIBIT_LAYOUT;
+  if (!window.THREE) { $('#lmsg').textContent = '3D 函式庫載入失敗，請確認網路連線後重新整理。'; return; }
+  if (!LAYOUT) { $('#lmsg').textContent = '找不到 layout.js。'; return; }
+  document.title = LAYOUT.title + '｜線上展覽';
+
+  /* ---------- 基本場景 ---------- */
+  const R = new THREE.WebGLRenderer({ antialias: true });
+  R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.outputEncoding = THREE.sRGBEncoding;
+  R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.05;
+  $('#stage').appendChild(R.domElement);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color('#15120f'); scene.fog = new THREE.Fog('#15120f', 90, 220);
+  const cam = new THREE.PerspectiveCamera(60, 1, .05, 500);
+  const ANISO = R.capabilities.getMaxAnisotropy();
+  const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+  const M = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .9, metalness: 0 }, o || {}));
+  const goldM = M('#b8893a', { metalness: .65, roughness: .35 });
+  function ctex(w, h, draw) { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d'); draw(c, w, h); const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; t.anisotropy = ANISO; t.userData = { cv, c }; return t; }
+  scene.add(new THREE.HemisphereLight(0xfff3e2, 0x3a3026, .55));
+  const sun = new THREE.DirectionalLight(0xffffff, .32); sun.position.set(-10, 30, 12); scene.add(sun);
+
+  const wood = ctex(1024, 1024, (x, S) => {
+    let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647; const pw = S / 8;
+    for (let i = 0; i < 8; i++) {
+      let y = -rnd() * S;
+      while (y < S) {
+        const len = S * (.35 + rnd() * .5); x.fillStyle = `hsl(${26 + rnd() * 6},${24 + rnd() * 10}%,${27 + rnd() * 9}%)`; x.fillRect(i * pw, y, pw, len);
+        for (let k = 0; k < 7; k++) { const gx = i * pw + rnd() * pw; x.strokeStyle = `rgba(50,28,12,${.08 + rnd() * .12})`; x.lineWidth = 1 + rnd() * 1.5; x.beginPath(); x.moveTo(gx, y); x.bezierCurveTo(gx + rnd() * 10 - 5, y + len / 3, gx + rnd() * 10 - 5, y + len * 2 / 3, gx + rnd() * 6 - 3, y + len); x.stroke(); }
+        x.fillStyle = 'rgba(20,10,4,.55)'; x.fillRect(i * pw, y, pw, 3); y += len;
+      }
+      x.fillStyle = 'rgba(20,10,4,.6)'; x.fillRect(i * pw, 0, 3, S);
+    }
+  });
+  wood.wrapS = wood.wrapT = THREE.RepeatWrapping;
+  const wash = ctex(256, 256, (c, W) => { const g = c.createRadialGradient(W / 2, W * .42, 0, W / 2, W / 2, W / 2); g.addColorStop(0, 'rgba(255,236,200,.55)'); g.addColorStop(.55, 'rgba(255,230,190,.22)'); g.addColorStop(1, 'rgba(255,230,190,0)'); c.fillStyle = g; c.fillRect(0, 0, W, W); });
+
+  /* ---------- 展區資料 ---------- */
+  const Z = LAYOUT.zones.map(z => {
+    const def = defs[z.id]; const [w, d] = z.size;
+    return { ...z, w, d, ox: z.origin[0], oz: z.origin[1], def, ready: !!def, group: new THREE.Group() };
+  });
+  const W2 = (z, x, zz) => V3(z.ox + x, 1.6, z.oz + zz);
+  const blockers = [], floors = [], walls = [], clickables = [], portals = [], frameFns = [];
+  const allArt = [];
+
+  /* ---------- 共用：圓點、線段計算 ---------- */
+  function segDist(px, pz, b) { const dx = b.x2 - b.x1, dz = b.z2 - b.z1, l = dx * dx + dz * dz || 1e-9; let t = ((px - b.x1) * dx + (pz - b.z1) * dz) / l; t = Math.max(0, Math.min(1, t)); const cx = b.x1 + dx * t, cz = b.z1 + dz * t; return { d: Math.hypot(px - cx, pz - cz), cx, cz }; }
+  function cross(p, q, b) { const o = (ax, az, bx, bz, cx, cz) => Math.sign((bx - ax) * (cz - az) - (bz - az) * (cx - ax)); return o(p.x, p.z, q.x, q.z, b.x1, b.z1) !== o(p.x, p.z, q.x, q.z, b.x2, b.z2) && o(b.x1, b.z1, b.x2, b.z2, p.x, p.z) !== o(b.x1, b.z1, b.x2, b.z2, q.x, q.z); }
+  const clear = (p, q) => blockers.every(b => !cross(p, q, b) && segDist(q.x, q.z, b).d >= .28);
+  const lineClear = (p, q) => blockers.every(b => !cross(p, q, b));
+  function pushOut(p) { for (let k = 0; k < 3; k++) for (const b of blockers) { const r = segDist(p.x, p.z, b); if (r.d < .5) { const nx = (p.x - r.cx) / (r.d || 1), nz = (p.z - r.cz) / (r.d || 1); p.x = r.cx + nx * .5; p.z = r.cz + nz * .5; } } return p; }
+
+  /* ---------- 建造 ---------- */
+  function addWall(z, x1, z1, x2, z2, o) {
+    o = o || {}; const h = o.h ?? (z.def.height || 4.5), y0 = o.y0 || 0, t = o.t || .3;
+    const len = Math.hypot(x2 - x1, z2 - z1);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(len, h, t), o.color ? M(o.color) : z.wallM);
+    m.position.set((x1 + x2) / 2, y0 + h / 2, (z1 + z2) / 2); m.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
+    z.group.add(m); walls.push(m);
+    if (y0 < 1.8) blockers.push({ x1: x1 + z.ox, z1: z1 + z.oz, x2: x2 + z.ox, z2: z2 + z.oz });
+  }
+  function placeholder(z) {
+    const f = new THREE.Mesh(new THREE.PlaneGeometry(z.w - .1, z.d - .1), M('#25211d')); f.rotation.x = -PI / 2; f.position.y = .005; z.group.add(f); z.floor = f;
+    const hw = z.w / 2, hd = z.d / 2, lowM = M('#3d3730');
+    [[-hw, -hd, hw, -hd], [hw, -hd, hw, hd], [hw, hd, -hw, hd], [-hw, hd, -hw, -hd]].forEach(([a, b, c, d]) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(c - a, d - b), .9, .2), lowM); m.position.set((a + c) / 2, .45, (b + d) / 2); m.rotation.y = -Math.atan2(d - b, c - a); z.group.add(m);
+      blockers.push({ x1: a + z.ox, z1: b + z.oz, x2: c + z.ox, z2: d + z.oz });
+    });
+  }
+  function buildArt(z, a, i, im) {
+    const ar = im ? im.naturalHeight / im.naturalWidth : .75; a.h = a.w * ar; a.cy = a.y3d || Math.max(1.7, a.h / 2 + .7);
+    const F = { E: [1, 0, PI / 2], W: [-1, 0, -PI / 2], N: [0, -1, PI], S: [0, 1, 0] }[a.face || 'S'];
+    const g = new THREE.Group();
+    const tex = new THREE.Texture(im); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = ANISO; tex.needsUpdate = true;
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(a.w + .22, a.h + .22, .08), goldM));
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(a.w + .05, a.h + .05, .084), M('#231b12')));
+    const pic = new THREE.Mesh(new THREE.PlaneGeometry(a.w, a.h), new THREE.MeshStandardMaterial({ map: tex, roughness: .78, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: .22 })); pic.position.z = .044; g.add(pic);
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(a.w + 1.8, a.h + 2.4), new THREE.MeshBasicMaterial({ map: wash, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); glow.position.set(0, .3, -.03); g.add(glow);
+    const pt = ctex(560, 320, (c, W, H) => {
+      c.fillStyle = '#efe8da'; c.fillRect(0, 0, W, H); c.textBaseline = 'middle';
+      if (a.tag) { c.fillStyle = a.color || '#8a7a62'; c.beginPath(); c.arc(44, 52, 11, 0, 7); c.fill(); c.fillStyle = '#6b5a44'; c.font = `500 26px ${SANS}`; c.fillText(a.tag, 66, 53); }
+      c.fillStyle = '#1f1a14'; fitFont(c, a.title, 700, 48, SERIF, 480); c.fillText(a.title, 34, 122);
+      c.font = `500 26px ${SANS}`; c.fillStyle = '#3d342a'; c.fillText([a.artist, a.artistEn].filter(Boolean).join('　'), 34, 180, 490); c.fillText(a.year || '', 34, 222);
+      c.fillStyle = '#8a7a62'; c.font = `400 22px ${SANS}`; c.fillText('點擊看介紹', 34, 282);
+    });
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(.56, .32), new THREE.MeshStandardMaterial({ map: pt, roughness: .8 })); pl.position.set(a.w / 2 + .5, 1.35 - a.cy, .01); g.add(pl);
+    g.position.set(a.pos[0], a.cy, a.pos[1]); g.rotation.y = F[2];
+    g.userData = { kind: 'art', idx: allArt.length };
+    z.group.add(g); clickables.push(g);
+    a.n = V3(F[0], 0, F[1]); a.center = V3(a.pos[0] + z.ox, a.cy, a.pos[1] + z.oz); a.look = { E: PI / 2, W: -PI / 2, N: PI, S: 0 }[a.face || 'S']; a.zone = z; a.i = i;
+    allArt.push(a);
+  }
+  function makeCtx(z) {
+    return {
+      THREE, scene, group: z.group, zone: z, renderer: R, SERIF, SANS,
+      mat: M, gold: goldM, texture: ctex,
+      /** 牆上的文字牌：draw(ctx2d, 寬px, 高px)；pos 為展區內座標 [x,y,z]；rotY 0＝朝南(+z) */
+      sign(w, h, draw, pos, rotY, o) { const t = ctex(Math.round(w * 300), Math.round(h * 300), draw); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, roughness: .85, side: (o && o.doubleSide) ? THREE.DoubleSide : THREE.FrontSide, transparent: !!(o && o.transparent) })); m.position.set(pos[0], pos[1], pos[2]); m.rotation.y = rotY || 0; z.group.add(m); return m; },
+      /** 讓物件可以點擊：opts = { onClick(), tip: '滑過時的文字' } */
+      clickable(obj, opts) { obj.userData.kind = 'custom'; obj.userData.opts = opts; clickables.push(obj); },
+      onFrame(fn) { frameFns.push(fn); },
+      goView(name, done) { goView(z, name, done); },
+      isAt(name, r) { const v = z.def.views[name]; return Math.hypot(V.pos.x - (z.ox + v.x), V.pos.z - (z.oz + v.z)) < (r || .6); },
+      toast
+    };
+  }
+
+  /* ---------- 視角狀態 ---------- */
+  let mode = 'overview', cur = null, camTw = null, cardI = -1;
+  const V = { pos: V3(0, 1.6, 0), yaw: 0, pitch: 0, fov: 60 };
+  const dirOf = (y, p) => V3(-Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p));
+  let bx0 = 1e9, bx1 = -1e9, bz0 = 1e9, bz1 = -1e9;
+  Z.forEach(z => { bx0 = Math.min(bx0, z.ox - z.w / 2); bx1 = Math.max(bx1, z.ox + z.w / 2); bz0 = Math.min(bz0, z.oz - z.d / 2); bz1 = Math.max(bz1, z.oz + z.d / 2); });
+  const O = { t: V3((bx0 + bx1) / 2, 0, (bz0 + bz1) / 2), r: Math.max(bx1 - bx0, bz1 - bz0) * 1.2 + 6, theta: .12, phi: .5 };
+  function ovPose() { const k = Math.max(1, 1.5 / cam.aspect), r = O.r * k; return { pos: V3(O.t.x + r * Math.sin(O.phi) * Math.sin(O.theta), r * Math.cos(O.phi), O.t.z + r * Math.sin(O.phi) * Math.cos(O.theta)), tgt: O.t.clone() }; }
+  function applyOverview() { const p = ovPose(); cam.position.copy(p.pos); cam.lookAt(p.tgt); if (cam.fov !== 50) { cam.fov = 50; cam.updateProjectionMatrix(); } }
+  function applyView() { cam.position.copy(V.pos); cam.lookAt(V.pos.clone().add(dirOf(V.yaw, V.pitch))); if (cam.fov !== V.fov) { cam.fov = V.fov; cam.updateProjectionMatrix(); } }
+  const zoneAt = p => Z.find(z => z.ready && Math.abs(p.x - z.ox) <= z.w / 2 && Math.abs(p.z - z.oz) <= z.d / 2);
+
+  function moveAlong(pts, toYaw, toPitch, done) {
+    const segs = []; let Lh = 0; for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z); segs.push(d); Lh += d; }
+    const y0 = V.yaw, p0 = V.pitch, dy = toYaw == null ? 0 : wrap(toYaw - y0), dp = toPitch == null ? 0 : toPitch - p0;
+    const dur = Math.min(3000, Math.max(550, 420 * Math.pow(Lh, .7) + Math.abs(dy) * 260));
+    camTw = { t0: performance.now(), dur, done, fn: e => { let d = e * Lh, i = 0; while (i < segs.length - 1 && d > segs[i]) { d -= segs[i]; i++; } const a = pts[i], b = pts[i + 1] || a, t = segs[i] ? Math.min(1, d / segs[i]) : 1; V.pos.x = a.x + (b.x - a.x) * t; V.pos.z = a.z + (b.z - a.z) * t; V.yaw = y0 + dy * e; V.pitch = p0 + dp * e; } };
+  }
+  function walkTo(x, zz, yaw, pitch, done) {
+    const tg = pushOut(V3(x, 1.6, zz)), c = V.pos.clone();
+    let pts = null;
+    if (lineClear(c, tg)) pts = [c, tg];
+    else { for (const p of portals) if (lineClear(c, p) && lineClear(p, tg)) { pts = [c, p, tg]; break; }
+      if (!pts) for (const p of portals) for (const q of portals) if (p !== q && lineClear(c, p) && lineClear(p, q) && lineClear(q, tg)) { pts = [c, p, q, tg]; break; } }
+    if (!pts) { if (yaw != null) moveAlong([c, c], yaw, pitch, done); else toast('這裡走不過去，請先走到門口'); return; }
+    moveAlong(pts, yaw, pitch, done);
+  }
+  function goView(z, name, done) { const v = z.def.views[name]; walkTo(z.ox + v.x, z.oz + v.z, v.yaw, v.pitch || 0, done); markView(name); }
+  function markView(name) { document.querySelectorAll('#views button').forEach(b => b.classList.toggle('on', b.dataset.v === name)); }
+
+  /* ---------- 介面 ---------- */
+  const hint = $('#hint'), mapEl = $('#map'), me = $('#me');
+  function setZone(z) {
+    if (z === cur) return; cur = z;
+    if (z && mode !== 'overview') history.replaceState(null, '', '#' + z.id);
+    $('#views').innerHTML = z ? Object.entries(z.def.views).filter(([, v]) => v.label).map(([k, v]) => `<button data-v="${esc(k)}">${esc(v.label)}</button>`).join('') : '';
+    drawMap();
+  }
+  function setUI() {
+    const ins = mode === 'inside';
+    $('#back').hidden = !ins; $('#views').hidden = !ins; mapEl.toggleAttribute('hidden', !ins); $('#zl').hidden = mode !== 'overview';
+    const z = mode === 'overview' ? null : cur;
+    $('#h1').textContent = z ? z.name : LAYOUT.title; $('#sub').textContent = z ? (z.def.sub || '') : (LAYOUT.subtitle || '');
+    hint.textContent = ins ? '拖曳環顧四周・點畫作看介紹・點地板走過去・WASD 也能移動' : '拖曳旋轉視角・滾輪縮放・點選展區進入';
+    if (!ins) closePanels();
+  }
+  function closePanels() { $('#card').hidden = true; document.querySelectorAll('.modal').forEach(m => m.hidden = true); }
+  function drawMap() {
+    const z = cur; if (!z) return; const hw = z.w / 2, hd = z.d / 2, d = z.def;
+    mapEl.setAttribute('viewBox', `${-hw - 3.2} ${-hd - .8} ${z.w + 4} ${z.d + 1.6}`);
+    const ws = (d.walls || []).filter(w => !(w[4] && (w[4].y0 > .5 || w[4].map === 'none')));
+    $('#mapBase').innerHTML = `<rect class="fl" x="${-hw}" y="${-hd}" width="${z.w}" height="${z.d}"/>` +
+      ws.map(w => `<path class="${w[4] && w[4].map === 'dash' ? 'p' : 'w'}" d="M${w[0]} ${w[1]}L${w[2]} ${w[3]}"/>`).join('') +
+      (d.mapMarks || []).map(m => `<rect x="${m.x - m.w / 2}" y="${m.z - m.h / 2}" width="${m.w}" height="${m.h}" fill="${esc(m.color || '#f3d28c')}"/>`).join('') +
+      allArt.filter(a => a.zone === z).map(a => { const h = a.w / 2, nx = a.pos[0] + a.n.x * .2, nz = a.pos[1] + a.n.z * .2, px = -a.n.z * h, pz = a.n.x * h; return `<path class="art" data-i="${allArt.indexOf(a)}" d="M${nx - px} ${nz - pz}L${nx + px} ${nz + pz}" stroke="${esc(a.color || '#c9a35c')}"><title>${esc(a.title)}</title></path>`; }).join('') +
+      (d.mapLabels || []).map(l => `<text class="t" x="${l.x}" y="${l.z}" text-anchor="${l.anchor || 'middle'}">${esc(l.text)}</text>`).join('');
+  }
+  function showCard(i) {
+    const a = allArt[i]; cardI = i;
+    $('#ci').src = Exhibit.asset(a.img); $('#ci').alt = a.title;
+    $('#ce').textContent = [a.tag, a.tagSub].filter(Boolean).join('・'); $('#ce').style.setProperty('--c', a.color || '#c9a35c');
+    $('#ct').textContent = a.title; $('#cen').textContent = a.titleEn || '';
+    const rows = [['畫家', [a.artist, a.artistEn && '（' + a.artistEn + '）'].filter(Boolean).join('')], ['年代', a.year], ['媒材', a.medium || '油彩、畫布'], ['原作尺寸', a.size], ['收藏', a.location]].filter(r => r[1]);
+    $('#cdl').innerHTML = rows.map(r => `<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('');
+    $('#cd').textContent = a.desc || '';
+    const same = allArt.filter(b => b.zone === a.zone); $('#cn').textContent = (same.indexOf(a) + 1) + ' / ' + same.length;
+    document.querySelectorAll('.modal').forEach(m => m.hidden = true); $('#card').hidden = false;
+  }
+  function focusArt(i) {
+    const a = allArt[i]; markView(null);
+    const d = Math.min(5, Math.max(2.3, Math.max(a.w, a.h) * .95 + .6)); const p = a.center.clone().addScaledVector(a.n, d);
+    walkTo(p.x, p.z, a.look, Math.atan2(a.cy - 1.6, d) * .85); showCard(i);
+  }
+  function stepArt(k) { const a = allArt[cardI], same = allArt.filter(b => b.zone === a.zone); const n = same[(same.indexOf(a) + k + same.length) % same.length]; focusArt(allArt.indexOf(n)); }
+  $('#cx').addEventListener('click', () => { $('#card').hidden = true; });
+  $('#cp').addEventListener('click', () => stepArt(-1)); $('#cnx').addEventListener('click', () => stepArt(1));
+  $('#views').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || mode !== 'inside') return; closePanels(); const v = cur.def.views[b.dataset.v]; goView(cur, b.dataset.v, v.arrive ? () => v.arrive() : null); });
+
+  function flyIn(z, instant) {
+    if (mode !== 'overview') return; const s = z.def.views[z.def.start || Object.keys(z.def.views)[0]];
+    V.pos.copy(W2(z, s.x, s.z)); V.yaw = s.yaw || 0; V.pitch = s.pitch || 0; V.fov = 60; cur = null; setZone(z);
+    history.replaceState(null, '', '#' + z.id);
+    if (instant) { mode = 'inside'; setUI(); markView(z.def.start); return; }
+    const from = cam.position.clone(), fromT = ovPose().tgt, toT = V.pos.clone().add(dirOf(V.yaw, V.pitch)), tg = V3(); mode = 'flying'; setUI();
+    camTw = { t0: performance.now(), dur: 2600, fn: e => { cam.position.lerpVectors(from, V.pos, e); tg.lerpVectors(fromT, toT, e); cam.lookAt(tg); cam.fov = 50 + 10 * e; cam.updateProjectionMatrix(); }, done: () => { mode = 'inside'; setUI(); markView(z.def.start); } };
+  }
+  function flyOut() {
+    if (mode !== 'inside') return; history.replaceState(null, '', location.pathname + location.search);
+    const from = cam.position.clone(), fromT = V.pos.clone().add(dirOf(V.yaw, V.pitch)), to = ovPose(), tg = V3(); mode = 'flying'; setUI(); $('#h1').textContent = LAYOUT.title;
+    camTw = { t0: performance.now(), dur: 2200, fn: e => { cam.position.lerpVectors(from, to.pos, e); tg.lerpVectors(fromT, to.tgt, e); cam.lookAt(tg); cam.fov = V.fov + (50 - V.fov) * e; cam.updateProjectionMatrix(); }, done: () => { mode = 'overview'; setUI(); } };
+  }
+  $('#back').addEventListener('click', flyOut);
+  function pickZone(z) { if (z.ready) flyIn(z); else toast(z.name + '由其他組員製作中，目前尚未開放'); }
+  let hot = null;
+  function setHot(z) { if (z === hot) return; if (hot) { hot.el.classList.remove('hot'); hot.floor && hot.floor.material.color.set('#25211d'); } hot = z; if (z) { z.el.classList.add('hot'); z.floor && z.floor.material.color.set('#4a3f2f'); } }
+
+  /* ---------- 指標操作 ---------- */
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), tip = $('#tip');
+  const ring = new THREE.Mesh(new THREE.RingGeometry(.22, .3, 32), new THREE.MeshBasicMaterial({ color: 0xf3d28c, transparent: true, opacity: .7 })); ring.rotation.x = -PI / 2; ring.visible = false; scene.add(ring);
+  const zoneHits = [];
+  function pick(x, y) {
+    const r = R.domElement.getBoundingClientRect(); ndc.set((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1); ray.setFromCamera(ndc, cam);
+    if (mode === 'overview') { const h = ray.intersectObjects(zoneHits)[0]; return h ? { zone: h.object.userData.zone } : null; }
+    const h = ray.intersectObjects([...clickables, ...floors, ...walls], true)[0]; if (!h) return null;
+    let o = h.object; while (o && !o.userData.kind) o = o.parent; return o ? { kind: o.userData.kind, obj: o, point: h.point } : null;
+  }
+  const cv = R.domElement; let drag = null;
+  cv.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now() }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', e => {
+    if (drag) {
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
+      if (mode === 'overview') { O.theta -= dx * .005; O.phi = Math.max(.2, Math.min(1.25, O.phi - dy * .004)); }
+      else if (mode === 'inside' && !camTw) { V.yaw += dx * .0042; V.pitch = Math.max(-1.1, Math.min(1.1, V.pitch + dy * .0042)); }
+      tip.style.opacity = 0; ring.visible = false; return;
+    }
+    if (mode === 'flying') return;
+    const h = pick(e.clientX, e.clientY);
+    if (mode === 'overview') { setHot(h ? h.zone : null); cv.style.cursor = h ? 'pointer' : 'grab'; return; }
+    ring.visible = !!(h && h.kind === 'floor'); if (ring.visible) ring.position.set(h.point.x, .02, h.point.z);
+    let label = '';
+    if (h && h.kind === 'art') label = allArt[h.obj.userData.idx].title + '・點擊看介紹';
+    else if (h && h.kind === 'custom') { const t = h.obj.userData.opts.tip; label = typeof t === 'function' ? t() : (t || ''); }
+    cv.style.cursor = h && h.kind !== 'floor' ? 'pointer' : h ? 'crosshair' : 'grab';
+    tip.textContent = label; tip.style.opacity = label ? 1 : 0; tip.style.transform = `translate(${e.clientX + 16}px,${e.clientY + 14}px)`;
+  });
+  cv.addEventListener('pointerup', e => {
+    const d = drag; drag = null; if (!d) return;
+    if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 6 || performance.now() - d.t > 600 || mode === 'flying') return;
+    const h = pick(e.clientX, e.clientY); if (!h) return;
+    if (mode === 'overview') { pickZone(h.zone); return; }
+    if (h.kind === 'art') focusArt(h.obj.userData.idx);
+    else if (h.kind === 'custom') { markView(null); h.obj.userData.opts.onClick && h.obj.userData.opts.onClick(); }
+    else if (h.kind === 'floor') { markView(null); walkTo(h.point.x, h.point.z); }
+  });
+  cv.addEventListener('pointerleave', () => { tip.style.opacity = 0; ring.visible = false; if (mode === 'overview') setHot(null); });
+  cv.addEventListener('wheel', e => { e.preventDefault(); if (mode === 'overview') O.r = Math.max(15, Math.min(160, O.r * (1 + e.deltaY * .001))); else if (mode === 'inside') V.fov = Math.max(28, Math.min(80, V.fov + e.deltaY * .03)); }, { passive: false });
+  mapEl.addEventListener('click', e => {
+    if (mode !== 'inside' || !cur) return; const a = e.target.closest('.art'); if (a) { focusArt(+a.dataset.i); return; }
+    const pt = mapEl.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const p = pt.matrixTransform(mapEl.getScreenCTM().inverse());
+    if (Math.abs(p.x) < cur.w / 2 && Math.abs(p.y) < cur.d / 2) { markView(null); walkTo(cur.ox + p.x, cur.oz + p.y); }
+  });
+  const keys = {};
+  addEventListener('keydown', e => { if (e.target.closest && e.target.closest('input,textarea')) return; if (e.key === 'Escape') closePanels(); keys[e.key.toLowerCase()] = true; });
+  addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+  addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+  function keyMove(dt) {
+    if (mode !== 'inside' || camTw || document.querySelector('.modal:not([hidden])')) return;
+    const f = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0), r = (keys.d ? 1 : 0) - (keys.a ? 1 : 0), turn = (keys.arrowleft ? 1 : 0) - (keys.arrowright ? 1 : 0);
+    V.yaw += turn * dt * 1.7; if (!f && !r) return;
+    const sy = Math.sin(V.yaw), cy = Math.cos(V.yaw), sp = 2.6 * dt;
+    const n = V3(V.pos.x + (-sy * f + cy * r) * sp, 1.6, V.pos.z + (-cy * f - sy * r) * sp);
+    if (clear(V.pos, n)) { V.pos.copy(n); markView(null); }
+  }
+
+  /* ---------- 迴圈 ---------- */
+  function resize() { R.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
+  addEventListener('resize', resize); resize();
+  const tmp = V3(); let last = performance.now();
+  function loop(now) {
+    requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now;
+    if (camTw) { const r = Math.min(1, (now - camTw.t0) / camTw.dur); camTw.fn(ease(r)); if (r >= 1) { const d = camTw.done; camTw = null; d && d(); } }
+    keyMove(dt);
+    if (mode === 'overview') applyOverview(); else if (mode === 'inside') { applyView(); const z = zoneAt(V.pos); if (z) { setZone(z); if ($('#h1').textContent !== z.name) setUI(); } }
+    if (mode === 'overview') Z.forEach(z => { tmp.set(z.ox, z.ready ? 5 : 1.6, z.ready ? z.oz + z.d / 2 + 1.5 : z.oz).project(cam); z.el.style.transform = `translate(${(tmp.x + 1) / 2 * innerWidth}px,${(1 - tmp.y) / 2 * innerHeight}px) translate(-50%,-100%)`; z.el.style.visibility = tmp.z < 1 ? 'visible' : 'hidden'; });
+    if (mode === 'inside' && cur) me.setAttribute('transform', `translate(${(V.pos.x - cur.ox).toFixed(2)} ${(V.pos.z - cur.oz).toFixed(2)}) rotate(${(-V.yaw * 180 / PI).toFixed(1)})`);
+    frameFns.forEach(fn => fn(now, dt));
+    R.render(scene, cam);
+  }
+
+  /* ---------- 啟動 ---------- */
+  const zl = $('#zl');
+  Z.forEach(z => {
+    const b = document.createElement('button'); b.className = 'zb' + (z.ready ? ' ready' : '');
+    b.innerHTML = `<b>${esc(z.name)}</b><span>${esc(z.ready ? (z.def.sub || '') : '籌備中')}</span>${z.ready ? '<i>點擊進入 →</i>' : ''}`;
+    b.addEventListener('click', () => pickZone(z)); z.el = b; zl.appendChild(b);
+    const hb = new THREE.Mesh(new THREE.BoxGeometry(z.w, .3, z.d), new THREE.MeshBasicMaterial({ visible: false })); hb.position.set(z.ox, .15, z.oz); hb.userData.zone = z; scene.add(hb); zoneHits.push(hb);
+    z.group.position.set(z.ox, 0, z.oz); scene.add(z.group);
+  });
+  const text = LAYOUT.title + (LAYOUT.subtitle || '') + Z.map(z => z.name + (z.def ? (z.def.sub || '') + (z.def.fontText || '') + (z.def.art || []).map(a => a.title + a.artist + a.year + (a.tag || '')).join('') : '')).join('') + '籌備中點擊看介紹0123456789';
+  const fontsReady = document.fonts ? Promise.race([Promise.all(['700 40px "Noto Serif TC"', '500 40px "Noto Serif TC"', '400 20px "Noto Sans TC"', '500 20px "Noto Sans TC"', '700 20px "Noto Sans TC"'].map(f => document.fonts.load(f, text))), new Promise(r => setTimeout(r, 3500))]).catch(() => {}) : Promise.resolve();
+  const loadImg = src => new Promise(r => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = Exhibit.asset(src); });
+  const jobs = Z.filter(z => z.ready).map(z => Promise.all((z.def.art || []).map(a => loadImg(a.img))));
+  Promise.all([Promise.all(jobs), fontsReady]).then(([imgsPerZone]) => {
+    let k = 0;
+    Z.forEach(z => {
+      if (!z.ready) { placeholder(z); return; }
+      const d = z.def, H = d.height || 4.5, imgs = imgsPerZone[k++];
+      z.wallM = M(d.wallColor || '#22382f');
+      const fl = new THREE.Mesh(new THREE.PlaneGeometry(z.w, z.d), d.floorColor ? M(d.floorColor) : M('#ffffff', { map: wood, roughness: .62 }));
+      fl.rotation.x = -PI / 2; fl.userData.kind = 'floor'; z.group.add(fl); floors.push(fl);
+      if (!d.floorColor) { const t = wood.clone(); t.needsUpdate = true; t.repeat.set(z.w / 3, z.d / 3); fl.material.map = t; }
+      if (d.ceiling !== false) {
+        const ce = new THREE.Mesh(new THREE.PlaneGeometry(z.w, z.d), M('#ebe5db')); ce.rotation.x = PI / 2; ce.position.y = H; z.group.add(ce);
+        const long = z.d >= z.w, n = Math.max(1, Math.round((long ? z.w : z.d) / 6));
+        for (let i = 0; i < n; i++) { const off = ((i + .5) / n - .5) * (long ? z.w : z.d); const s = new THREE.Mesh(new THREE.PlaneGeometry(long ? .28 : z.w * .85, long ? z.d * .85 : .28), new THREE.MeshBasicMaterial({ color: 0xfff6e6 })); s.rotation.x = PI / 2; s.position.set(long ? off : 0, H - .01, long ? 0 : off); z.group.add(s); }
+      }
+      (d.walls || []).forEach(w => addWall(z, w[0], w[1], w[2], w[3], w[4]));
+      (d.portals || []).forEach(p => portals.push(V3(z.ox + p[0], 1.6, z.oz + p[1])));
+      (d.art || []).forEach((a, i) => buildArt(z, a, i, imgs[i]));
+      if (d.build) d.build(makeCtx(z));
+    });
+    const h = location.hash.slice(1), z0 = Z.find(z => z.ready && z.id === h);
+    if (z0) { applyOverview(); flyIn(z0, true); } else setUI();
+    requestAnimationFrame(loop);
+    const ld = $('#loader'); ld.style.opacity = 0; setTimeout(() => ld.remove(), 700);
+  });
+  addEventListener('hashchange', () => { const z = Z.find(z => z.ready && '#' + z.id === location.hash); if (z && mode === 'overview') flyIn(z); else if (!z && mode === 'inside') flyOut(); });
+}
+})();
