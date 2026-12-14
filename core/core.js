@@ -33,7 +33,7 @@ function start() {
   const LAYOUT = window.EXHIBIT_LAYOUT;
   if (!window.THREE) { $('#lmsg').textContent = '3D 函式庫載入失敗，請確認網路連線後重新整理。'; return; }
   if (!LAYOUT) { $('#lmsg').textContent = '找不到 layout.js。'; return; }
-  document.title = LAYOUT.title + '｜線上展覽';
+  document.title = '凝視、慾望與權力｜藝術史中的女性形象建構';
 
   /* ---------- 基本場景 ---------- */
   const R = new THREE.WebGLRenderer({ antialias: true });
@@ -170,16 +170,16 @@ function start() {
   const hint = $('#hint'), mapEl = $('#map'), me = $('#me');
   function setZone(z) {
     if (z === cur) return; cur = z;
-    if (z && mode !== 'overview') history.replaceState(null, '', '#' + z.id);
+    if(z){cover.hidden=true;selectCover?.(z.id);} if (z && mode !== 'overview') history.replaceState(null, '', '#' + z.id);
     $('#views').innerHTML = z ? Object.entries(z.def.views).filter(([, v]) => v.label).map(([k, v]) => `<button data-v="${esc(k)}">${esc(v.label)}</button>`).join('') : '';
-    drawMap();
+    if(z){const b=document.createElement('button');b.textContent='作品目錄';b.onclick=()=>catalog.showModal();$('#views').append(b)} drawMap();
   }
   function setUI() {
     const ins = mode === 'inside';
     $('#back').hidden = !ins; $('#views').hidden = !ins; mapEl.toggleAttribute('hidden', !ins); $('#zl').hidden = mode !== 'overview';
     const z = mode === 'overview' ? null : cur;
     $('#h1').textContent = z ? z.name : LAYOUT.title; $('#sub').textContent = z ? (z.def.sub || '') : (LAYOUT.subtitle || '');
-    hint.textContent = ins ? '拖曳環顧四周・點畫作看介紹・點地板走過去・WASD 也能移動' : '拖曳旋轉視角・滾輪縮放・點選展區進入';
+    hint.textContent=ins?'拖曳環顧　·　點畫作細看　·　點地板移動':'拖曳旋轉展場　·　選擇展區進入';
     if (!ins) closePanels();
   }
   function closePanels() { $('#card').hidden = true; document.querySelectorAll('.modal').forEach(m => m.hidden = true); }
@@ -197,12 +197,12 @@ function start() {
     const a = allArt[i]; cardI = i;
     $('#ci').src = Exhibit.asset(a.img); $('#ci').alt = a.title;
     $('#ce').textContent = [a.tag, a.tagSub].filter(Boolean).join('・'); $('#ce').style.setProperty('--c', a.color || '#c9a35c');
-    $('#ct').textContent = a.title; $('#cen').textContent = a.titleEn || '';
+    $('#look').textContent=questions[a.id]; $('.cb').scrollTop=0; $('#ct').textContent = a.title; $('#cen').textContent = a.titleEn || '';
     const rows = [['畫家', [a.artist, a.artistEn && '（' + a.artistEn + '）'].filter(Boolean).join('')], ['年代', a.year], ['媒材', a.medium || '油彩、畫布'], ['原作尺寸', a.size], ['收藏', a.location]].filter(r => r[1]);
     $('#cdl').innerHTML = rows.map(r => `<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('');
     $('#cd').textContent = a.desc || '';
     const same = allArt.filter(b => b.zone === a.zone); $('#cn').textContent = (same.indexOf(a) + 1) + ' / ' + same.length;
-    document.querySelectorAll('.modal').forEach(m => m.hidden = true); $('#card').hidden = false;
+    document.querySelectorAll('.modal').forEach(m => m.hidden = true); $('#card').hidden = false;$('.cb').scrollTop=0;$('#cx').focus({preventScroll:true});tip.style.opacity=0;
   }
   function focusArt(i) {
     const a = allArt[i]; markView(null);
@@ -219,16 +219,16 @@ function start() {
     V.pos.copy(W2(z, s.x, s.z)); V.yaw = s.yaw || 0; V.pitch = s.pitch || 0; V.fov = 60; cur = null; setZone(z);
     history.replaceState(null, '', '#' + z.id);
     if (instant) { mode = 'inside'; setUI(); markView(z.def.start); return; }
-    const from = cam.position.clone(), fromT = ovPose().tgt, toT = V.pos.clone().add(dirOf(V.yaw, V.pitch)), tg = V3(); mode = 'flying'; setUI();
-    camTw = { t0: performance.now(), dur: 2600, fn: e => { cam.position.lerpVectors(from, V.pos, e); tg.lerpVectors(fromT, toT, e); cam.lookAt(tg); cam.fov = 50 + 10 * e; cam.updateProjectionMatrix(); }, done: () => { mode = 'inside'; setUI(); markView(z.def.start); } };
+    const from = cam.position.clone(), fromT = ovPose().tgt, toT = V.pos.clone().add(dirOf(V.yaw, V.pitch)), tg = V3(); mode = 'flying'; setUI();$('#home').hidden=true;
+    camTw = { t0: performance.now(), dur: 1450, fn: e => { cam.position.lerpVectors(from, V.pos, e); tg.lerpVectors(fromT, toT, e); cam.lookAt(tg); cam.fov = 50 + 10 * e; cam.updateProjectionMatrix(); }, done: () => { mode = 'inside'; setUI(); $('#home').hidden=false; markView(z.def.start); } };
   }
   function flyOut() {
     if (mode !== 'inside') return; history.replaceState(null, '', location.pathname + location.search);
     const from = cam.position.clone(), fromT = V.pos.clone().add(dirOf(V.yaw, V.pitch)), to = ovPose(), tg = V3(); mode = 'flying'; setUI(); $('#h1').textContent = LAYOUT.title;
-    camTw = { t0: performance.now(), dur: 2200, fn: e => { cam.position.lerpVectors(from, to.pos, e); tg.lerpVectors(fromT, to.tgt, e); cam.lookAt(tg); cam.fov = V.fov + (50 - V.fov) * e; cam.updateProjectionMatrix(); }, done: () => { mode = 'overview'; setUI(); } };
+    camTw = { t0: performance.now(), dur: 450, fn: e => { cam.position.lerpVectors(from, to.pos, e); tg.lerpVectors(fromT, to.tgt, e); cam.lookAt(tg); cam.fov = V.fov + (50 - V.fov) * e; cam.updateProjectionMatrix(); }, done: () => { mode = 'overview'; setUI(); } };
   }
-  $('#back').addEventListener('click', flyOut);
-  function pickZone(z) { if (z.ready) flyIn(z); else toast(z.name + '由其他組員製作中，目前尚未開放'); }
+  $('#back').onclick=()=>{flyOut();camTw=null;mode='overview';applyOverview();setUI();showCover()};
+  function pickZone(z) { if (z.ready) flyIn(z,matchMedia('(prefers-reduced-motion:reduce)').matches); else toast([z.name,z.period,'籌備中'].filter(Boolean).join('　·　')); }
   let hot = null;
   function setHot(z) { if (z === hot) return; if (hot) { hot.el.classList.remove('hot'); hot.floor && hot.floor.material.color.set('#25211d'); } hot = z; if (z) { z.el.classList.add('hot'); z.floor && z.floor.material.color.set('#4a3f2f'); } }
 
@@ -278,11 +278,11 @@ function start() {
     if (Math.abs(p.x) < cur.w / 2 && Math.abs(p.y) < cur.d / 2) { markView(null); walkTo(cur.ox + p.x, cur.oz + p.y); }
   });
   const keys = {};
-  addEventListener('keydown', e => { if (e.target.closest && e.target.closest('input,textarea')) return; if (e.key === 'Escape') closePanels(); keys[e.key.toLowerCase()] = true; });
+  addEventListener('keydown', e => { if (e.target.closest && e.target.closest('input,textarea')) return; if(zoom.open||catalog.open||!cover.hidden)return;if (e.key === 'Escape') closePanels(); keys[e.key.toLowerCase()] = true; });
   addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
   function keyMove(dt) {
-    if (mode !== 'inside' || camTw || document.querySelector('.modal:not([hidden])')) return;
+    if (!cover.hidden || zoom.open || catalog.open || !$('#card').hidden || mode !== 'inside' || camTw || document.querySelector('.modal:not([hidden])')) return;
     const f = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0), r = (keys.d ? 1 : 0) - (keys.a ? 1 : 0), turn = (keys.arrowleft ? 1 : 0) - (keys.arrowright ? 1 : 0);
     V.yaw += turn * dt * 1.7; if (!f && !r) return;
     const sy = Math.sin(V.yaw), cy = Math.cos(V.yaw), sp = 2.6 * dt;
@@ -297,15 +297,92 @@ function start() {
   function loop(now) {
     requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now;
     if (camTw) { const r = Math.min(1, (now - camTw.t0) / camTw.dur); camTw.fn(ease(r)); if (r >= 1) { const d = camTw.done; camTw = null; d && d(); } }
-    keyMove(dt);
+    if(!cover.hidden||catalog.open||zoom.open||document.querySelector('#coverPreview[open]'))return;keyMove(dt);
     if (mode === 'overview') applyOverview(); else if (mode === 'inside') { applyView(); const z = zoneAt(V.pos); if (z) { setZone(z); if ($('#h1').textContent !== z.name) setUI(); } }
     if (mode === 'overview') Z.forEach(z => { tmp.set(z.ox, z.ready ? 5 : 1.6, z.ready ? z.oz + z.d / 2 + 1.5 : z.oz).project(cam); z.el.style.transform = `translate(${(tmp.x + 1) / 2 * innerWidth}px,${(1 - tmp.y) / 2 * innerHeight}px) translate(-50%,-100%)`; z.el.style.visibility = tmp.z < 1 ? 'visible' : 'hidden'; });
     if (mode === 'inside' && cur) me.setAttribute('transform', `translate(${(V.pos.x - cur.ox).toFixed(2)} ${(V.pos.z - cur.oz).toFixed(2)}) rotate(${(-V.yaw * 180 / PI).toFixed(1)})`);
     frameFns.forEach(fn => fn(now, dt));
-    R.render(scene, cam);
+    if($('#card').hidden && !document.querySelector('.modal:not([hidden])')) R.render(scene, cam);
   }
 
   /* ---------- 啟動 ---------- */
+    // 展覽首頁、作品索引和細讀模式
+  const space = Z.find(z=>z.id==='zone-2');
+  const cover = $('#cover'), catalog = $('#catalog'), zoom = $('#zoom'), pane = $('#pane');
+  const questions = {
+    paris:'順著人物的視線看，誰在等帕里斯做決定？',
+    milkmaid:'從左邊窗戶照進來的光，落在麵包和牛奶上有什麼不同？',
+    swing:'先找找半空中的鞋子，再看左下角。誰也在看著這一幕？',
+    pompadour:'禮服上的花朵、手中的書，你先看到了哪一樣？',
+    horatii:'左邊伸直的手臂，和右邊低垂的身體，讓你感受到什麼？',
+    odalisque:'當畫中的她回過頭，你還覺得只有自己在看嗎？'
+  };
+  let selectCover;
+  function showCover() {
+    cover.hidden = false;
+    $('#nextSlide').focus({preventScroll:true});
+  }
+  function enterHall(){cover.hidden=true;if(mode==='overview')flyIn(space,true)}
+  function openWork(i){
+    catalog.close();enterHall();focusArt(i);
+  }
+  function tryOn(era){
+    enterHall();closePanels();
+    space.openMirror();if(era)$('#eras [data-era="'+era+'"]').click()
+  }
+  $('#home').onclick=showCover;
+  $('#wear').onclick=()=>tryOn(['baroque','baroque','rococo','rococo','neo','neo'][cardI]);
+  $('#catClose').onclick=()=>catalog.close();
+  $('#photo').onclick=()=>{
+    $('#zoomImg').src=$('#ci').src;$('#zoomImg').alt=$('#ci').alt;
+    pane.classList.remove('big');$('#scale').textContent='放大細節 ＋';zoom.showModal();
+  };
+  function magnify(e){
+    const img=$('#zoomImg'), big=pane.classList.toggle('big');
+    $('#scale').textContent=big?'回到全圖 －':'放大細節 ＋';
+    if(big){
+      const ratio=img.naturalWidth/img.naturalHeight;
+      const w=Math.min(innerWidth,innerHeight*ratio),h=w/ratio;
+      const x=e.target===img ? .5+(e.clientX-innerWidth/2)/w:.5;
+      const y=e.target===img ? .5+(e.clientY-innerHeight/2)/h:.5;
+      pane.style.setProperty('--zw',2.4*w+'px');
+      pane.scrollTo(x*2.4*w-innerWidth/2,y*2.4*h-innerHeight/2);
+    }
+  }
+  $('#scale').onclick=pane.onclick=magnify;$('#zoomClose').onclick=()=>zoom.close();
+  function prepareGallery(){
+    selectCover = window.mountExhibitionCover({
+      zones: Z,
+      enter(z) {
+        if (!z.ready) return;
+        cover.hidden=true;
+        applyOverview();
+        flyIn(z,matchMedia('(prefers-reduced-motion: reduce)').matches);
+      },
+      openArt(id) {
+        const i=allArt.findIndex(a=>a.id===id);
+        if (i<0) return false;
+        openWork(i);
+        return true;
+      },
+      mirror: () => tryOn('rococo'),
+      showMap() {cover.hidden=true;applyOverview();}
+    });
+    allArt.forEach((a,i)=>{
+      const tile=document.createElement('button');
+      tile.innerHTML='<img alt="" src="'+Exhibit.asset(a.img)+'"><strong>'+esc(a.title)+'</strong><small>'+esc(a.artist)+'　·　'+esc(a.year)+'</small>';
+      tile.onclick=()=>openWork(i);$('#grid').appendChild(tile);
+    });
+    document.querySelectorAll('[data-catalog]').forEach(b=>b.onclick=()=>catalog.showModal());
+    if(Z.some(z=>z.ready && location.hash==='#'+z.id))cover.hidden=true;
+  }
+  document.addEventListener('keydown',e=>{
+    if(zoom.open||catalog.open||!cover.hidden||!$('#mp')?.hidden)return;
+    if(!$('#card').hidden){
+      if(e.key==='ArrowRight')stepArt(1);if(e.key==='ArrowLeft')stepArt(-1);
+    }
+  });
+
   const zl = $('#zl');
   Z.forEach(z => {
     const b = document.createElement('button'); b.className = 'zb' + (z.ready ? ' ready' : '');
@@ -337,7 +414,7 @@ function start() {
       (d.art || []).forEach((a, i) => buildArt(z, a, i, imgs[i]));
       if (d.build) d.build(makeCtx(z));
     });
-    const h = location.hash.slice(1), z0 = Z.find(z => z.ready && z.id === h);
+    prepareGallery(); const h = location.hash.slice(1), z0 = Z.find(z => z.ready && z.id === h);
     if (z0) { applyOverview(); flyIn(z0, true); } else setUI();
     requestAnimationFrame(loop);
     const ld = $('#loader'); ld.style.opacity = 0; setTimeout(() => ld.remove(), 700);

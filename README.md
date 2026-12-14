@@ -1,6 +1,6 @@
-# 線上展覽（認識藝術期末策展）
+# 凝視、慾望與權力｜藝術史中的女性形象建構
 
-一座可以走進去的 3D 線上美術館。打開後先從空中俯瞰整個展場的四個展區，點選展區就會飛進展廳：
+一座可以走進去的 3D 線上美術館。首頁可用左右箭頭、鍵盤方向鍵或左右滑動切換四個展區。點「全館地圖」俯瞰展場，點「走進展廳」進入已開放的展區。
 
 - **環顧**：拖曳滑鼠看四周，滾輪縮放
 - **移動**：點地板走過去、按右上角的視角按鈕，或用 WASD／方向鍵
@@ -55,7 +55,7 @@ core/
 zones/
   zone2/            展區二
     zone.js         展區二的牆、畫作、視角、文字牌、試衣鏡
-    costumes.js     試衣鏡裡的人像與各時代服裝畫法
+    costumes.js     卡通人偶、換裝與人臉合成
     zone.css        試衣鏡視窗的樣式
     img/            展區二的六張畫
   _template/
@@ -106,7 +106,7 @@ build.py            打包成單一 HTML 檔
 | 牆面顏色 | `wallColor` |
 | 右上角的視角按鈕 | `views` |
 | 試衣鏡服裝的說明文字 | `zones/zone2/costumes.js` 的 `COSTUME` |
-| 試衣鏡服裝的畫法 | `zones/zone2/costumes.js` 的 `COST`（人形座標說明在檔案開頭） |
+| 試衣鏡服裝的畫法 | `zones/zone2/costumes.js` 中的 COST |
 
 畫作欄位說明：
 
@@ -189,3 +189,7 @@ git push                         # 上傳
 | 大宮女 | 安格爾 | 1814 | 羅浮宮 |
 
 作品圖片皆為公有領域的名畫複製圖，僅供課堂策展作業使用。
+
+## 首頁代表作
+
+展區順序和年代在 layout.js 設定。每區的封面資料在 core/cover.js，第四區目前留空。第一、三區的圖源分別為 Wikimedia Commons 的[達文西〈抱銀鼠的女子〉](https://commons.wikimedia.org/wiki/File:Lady_with_an_Ermine_-_Leonardo_da_Vinci_-_Google_Art_Project.jpg)與[克林姆〈艾蒂兒肖像一號〉](https://commons.wikimedia.org/wiki/File:Adele_Bloch-Bauer_I_Gustav_Klimt01.jpg)，第二區沿用展廳中的〈鞦韆〉。

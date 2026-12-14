@@ -1,19 +1,36 @@
-/* 展區二：時代試衣鏡大視窗 */
-.mbox{position:relative;display:flex;gap:26px;align-items:flex-start;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:22px;max-width:1060px;max-height:calc(100vh - 28px);overflow:auto}
-.mframe{flex:none;padding:14px;border-radius:200px 200px 16px 16px;background:linear-gradient(135deg,#7a5a24,#e3c47a 30%,#8c6a2c 55%,#f0d48e 80%,#7a5a24);box-shadow:0 18px 50px rgba(0,0,0,.6)}
-#mc{display:block;height:min(74vh,640px);width:auto;border-radius:188px 188px 8px 8px;touch-action:none;cursor:grab;background:#222}
-.mside{flex:1;min-width:260px;max-width:440px;padding-top:8px}
-.mside h2{margin:0;font:700 34px/1.1 var(--serif)}
-.lead{color:var(--mute);font-size:15px;margin:8px 0 16px}
-.seg{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
-.seg.sm button{min-height:40px;padding:0 14px;font-size:14px}
-#info{border-top:1px solid var(--line);margin-top:8px;padding-top:12px}
-#info h3{margin:0 0 6px;font:700 20px/1.3 var(--serif)}
-#info ul{margin:0;padding-left:1.2em;font-size:15px}
-.ref{color:var(--gold);font-size:14px;margin:10px 0 0}
-.face{border-top:1px solid var(--line);margin-top:14px;padding-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.face .lab{width:100%;margin:0;font-weight:700}
-.face label:not(.btn){display:flex;align-items:center;gap:8px;font-size:14px;width:100%}
-.face input[type=range]{flex:1;accent-color:var(--gold)}
-.note{width:100%;margin:2px 0 0;font-size:13px;color:var(--mute)}
-@media (max-width:760px){.mbox{flex-direction:column;align-items:center;padding:16px}#mc{height:46vh}.mside{max-width:none;width:100%}.mside h2{font-size:26px}}
+/* 時代試衣鏡 */
+#mp{background:rgba(6,12,11,.87);z-index:10}
+#mp .mbox{display:flex;position:relative;gap:clamp(20px,3vw,46px);align-items:center;padding:clamp(18px,2.4vw,34px);width:fit-content;max-width:100%;max-height:calc(100dvh - 28px);background:#13231f;color:#fff6e4;border:1px solid #ad905c80;border-radius:4px;overflow:auto;scrollbar-color:#938369 #14241f}
+#mp .mframe{flex:none;padding:10px;border-radius:240px 240px 16px 16px;background:linear-gradient(135deg,#7a5a24,#e3c47a 30%,#8c6a2c 55%,#f0d48e 80%,#7a5a24);box-shadow:0 14px 32px #0007}
+#mp #mc{display:block;height:min(76dvh,640px,58vw);width:auto;touch-action:none;cursor:grab;border-radius:230px 230px 8px 8px;background:#222}
+#mp #mc:active{cursor:grabbing}
+#mp .mside{width:min(440px,42vw);flex:auto;align-self:safe center}
+#mp .mside h2{margin:0 36px 0 0;font:500 34px/1.25 var(--serif);letter-spacing:.1em}
+#mp .lead{color:#dfd7c6;font-size:15px;margin:8px 0 18px}
+#mp .seg{display:flex;gap:6px;margin-bottom:10px}
+#mp .seg button,#mp .face button,#mp .face .btn{color:#f6eddc;background:transparent;border:1px solid #bda98070;border-radius:3px;min-height:42px;padding:0 14px;font-size:15px}
+#mp #eras button{flex:1;padding:0 5px}
+#mp .seg.sm button{font-size:14px;min-height:38px}
+#mp .seg button:hover,#mp .face button:hover,#mp .face .btn:hover{background:#31483d}
+#mp .seg button.on{background:#e3c495;color:#1c211b}
+#mp #info,.face{border-top:1px solid #dab78159;margin-top:16px;padding-top:14px}
+#mp #info h3{margin:0 0 7px;font:500 19px/1.4 var(--serif);color:#edcf9c}
+#mp #info ul{margin:0;padding-left:1.25em;font-size:15px;line-height:1.75}
+#mp .ref{color:#e4c492;font-size:15px;line-height:1.7;margin:12px 0 0}
+#mp .face{display:flex;flex-wrap:wrap;gap:9px;align-items:center}
+#mp .face .lab{width:100%;margin:0;font-weight:500}
+#mp .face label:not(.btn){display:flex;align-items:center;gap:8px;font-size:14px;width:100%}
+#mp .face input[type=range]{flex:1;accent-color:#e3c495}
+#mp .note{width:100%;margin:3px 0 0;font-size:13px;color:#babfb5}
+#mp #mx{background:#0b1513;color:#f8e7c7}
+@media(max-width:760px){
+ #mp .mbox{width:min(100%,490px);flex-direction:column;padding:18px 14px;align-items:center;gap:18px}
+ #mp .mside{width:100%;flex:none}
+ #mp .mside h2{font-size:25px}
+ #mp .mbox #mc{height:min(38dvh,90vw)}
+ #mp .seg button{font-size:14px}
+ #mp .mframe{padding:5px}
+ #mp #eras button{padding:0 2px}
+ #mp .lead{font-size:14px;margin-bottom:12px}
+}
+@media(max-height:665px) and (min-width:761px){#mp .mbox{align-items:flex-start}#mp .mframe{position:sticky;top:0}}

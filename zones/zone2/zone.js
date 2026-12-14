@@ -11,7 +11,7 @@ const era = k => ({ tag: ERA[k].name, tagSub: ERA[k].range, color: ERA[k].col })
 const IMG = 'zones/zone2/img/';
 
 Exhibit.zone('zone-2', {
-  sub: '巴洛克・洛可可・新古典',
+  sub: '17 至 19 世紀前期｜巴洛克・洛可可・新古典',
   height: 4.5,
   wallColor: '#22382f',
   start: 'hall',
@@ -25,8 +25,10 @@ Exhibit.zone('zone-2', {
     [-6, 8.4, -6, 10],                     // 西牆（南端）
     [-6, 5.6, -6, 8.4, { h: 1.5, y0: 3 }], // 展區一入口上方
     [-6, -10, -6, -7.8, { h: 1.5, y0: 3 }],// 往展區三出口上方
-    [-6, -5.5, -1.6, -5.5, { h: 3.2, t: .16, color: '#d9d0bf', map: 'dash' }], // 隔牆（左）
-    [1.6, -5.5, 6, -5.5, { h: 3.2, t: .16, color: '#d9d0bf', map: 'dash' }]    // 隔牆（右）
+    // 兩側沿用展廳全高。門楣自 3 公尺起，保留中央 3.2 公尺寬的通道。
+    [-6, -5.5, -1.6, -5.5, { t: .16, color: '#d9d0bf' }],
+    [1.6, -5.5, 6, -5.5, { t: .16, color: '#d9d0bf' }],
+    [-1.6, -5.5, 1.6, -5.5, { y0: 3, h: 1.5, t: .16, color: '#d9d0bf' }]
   ],
   /* 走路時可以穿過的開口（點到隔牆另一邊時會從這裡繞） */
   portals: [[0, -5.5]],
@@ -35,7 +37,7 @@ Exhibit.zone('zone-2', {
   views: {
     hall:     { label: '展廳中央', x: 0, z: 2.5, yaw: 0, pitch: -.03 },
     entrance: { label: '入口', x: -4.4, z: 7, yaw: -PI / 2, pitch: -.02 },
-    mirror:   { label: '互動區', x: 2.5, z: -6.3, yaw: 0, pitch: .04, arrive: () => Exhibit.toast('點鏡子或旁邊的按鈕，就能換上不同時代的服裝') }
+    mirror:   { label: '互動區', x: 2.5, z: -6.3, yaw: 0, get pitch() { return innerWidth/innerHeight < .85 ? .14 : .085; } }
   },
 
   /* 畫作：pos＝掛的位置 [x, z]（牆面往內約 0.2 公尺），face＝畫面朝向（E 朝東、W 朝西、N 朝北、S 朝南），w＝畫框內寬（公尺） */
@@ -66,7 +68,7 @@ Exhibit.zone('zone-2', {
     { x: 0, z: -7.6, text: '互動區' }
   ],
   mapMarks: [{ x: 2.5, z: -9.7, w: 1.2, h: .5 }],
-  fontText: '展區二巴洛克洛可可新古典從的戲劇光影，到粉彩輕盈再理性秩序——六件作品看見十七至十九世紀初歐洲品味轉變互動區時代試衣鏡站上腳印選擇換上當服裝往展區一三在這裡現代今天你世紀末–·←→↑',
+  fontText: '展區二巴洛克洛可可新古典從的戲劇光影，到粉彩輕盈再理性秩序——六件作品看見十七至十九世紀初歐洲品味轉變互動區時代試衣鏡站上腳印選擇換上當服裝往展區一三在這裡點選鏡面試穿不同側展牌現代今天你世紀末–·←→↑',
 
   build(ctx) {
     const { THREE, group, sign, SERIF, SANS } = ctx;
@@ -87,7 +89,7 @@ Exhibit.zone('zone-2', {
         c.fillStyle = '#1f1a14'; c.textAlign = 'center'; c.font = `700 60px ${SERIF}`; c.fillText(ERA[k].name, x, 250); c.font = `400 30px ${SANS}`; c.fillStyle = '#5a4a36'; c.fillText(ERA[k].range, x, 300); });
     }, [3.8, 1.8, -5.41], 0);
 
-    sign(2.6, .48, dark('互動區・時代試衣鏡 ↑', 70), [0, 3.55, -5.5], 0, { doubleSide: true });
+    sign(2.6, .48, dark('互動區・時代試衣鏡 ↑', 70), [0, 3.55, -5.405], 0);
     sign(1.5, .42, dark('展區一', 64), [-5.84, 3.4, 7], PI / 2);
     sign(1.7, .42, dark('← 往展區三', 64), [-3.9, 2.7, -9.84], 0);
 
@@ -107,10 +109,18 @@ Exhibit.zone('zone-2', {
       ctx.clickable(b, { tip: '換成' + ERA[e].name, onClick: () => setEra(e, true) });
       return { e, t };
     });
-    function drawBtns() { btns.forEach(({ e, t }) => { const c = t.userData.c, on = MS.era === e; c.clearRect(0, 0, 300, 150); c.fillStyle = on ? '#f3d28c' : ERA[e].col; c.beginPath(); c.moveTo(30, 0); c.arcTo(300, 0, 300, 150, 30); c.arcTo(300, 150, 0, 150, 30); c.arcTo(0, 150, 0, 0, 30); c.arcTo(0, 0, 300, 0, 30); c.fill();
-      c.fillStyle = on ? '#1b140b' : '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 58px ${SERIF}`; c.fillText(ERA[e].name, 150, 80); t.needsUpdate = true; }); }
+    function drawBtns() {
+      btns.forEach(({e,t})=>{
+        const c=t.userData.c,on=MS.era===e;
+        c.fillStyle=on?'#dfc397':'#1a211f';c.fillRect(0,0,300,150);
+        c.strokeStyle=on?'#7b582e':'#b09767';c.lineWidth=3;c.strokeRect(6,6,288,138);
+        c.fillStyle=on?'#24180e':'#f3e4ca';c.textAlign='center';c.textBaseline='middle';
+        c.font='700 54px '+SERIF;c.fillText(ERA[e].name,150,78);
+        t.needsUpdate=true;
+      });
+    }
 
-    sign(2.6, .62, (c, W) => { c.fillStyle = '#1f1a14'; c.fillRect(0, 0, W, 186); c.textAlign = 'center'; c.fillStyle = '#e9c98a'; c.font = `700 84px ${SERIF}`; c.fillText('時代試衣鏡', W / 2, 96); c.fillStyle = '#cdbf9f'; c.font = `400 38px ${SANS}`; c.fillText('站上腳印，選擇時代，換上當時的服裝', W / 2, 160); }, [mx, 3.45, -9.84], 0);
+    sign(2.6, .62, (c, W) => { c.fillStyle = '#1f1a14'; c.fillRect(0, 0, W, 186); c.textAlign = 'center'; c.fillStyle = '#e9c98a'; c.font = `700 84px ${SERIF}`; c.fillText('時代試衣鏡', W / 2, 96); c.fillStyle = '#cdbf9f'; c.font = `400 38px ${SANS}`; c.fillText('點選鏡面，試穿不同時代的服裝', W / 2, 160); }, [mx, 3.35, -9.84], 0);
     const fp = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), new THREE.MeshStandardMaterial({ transparent: true, roughness: .9, map: ctx.texture(400, 400, (c, W) => {
       c.strokeStyle = 'rgba(233,201,138,.9)'; c.lineWidth = 8; c.beginPath(); c.arc(200, 200, 180, 0, 7); c.stroke();
       c.fillStyle = 'rgba(233,201,138,.9)'; [160, 240].forEach(x => { c.beginPath(); c.ellipse(x, 175, 26, 52, 0, 0, 7); c.fill(); c.beginPath(); c.ellipse(x, 255, 20, 22, 0, 0, 7); c.fill(); });
@@ -124,10 +134,10 @@ Exhibit.zone('zone-2', {
 <div id="mp" class="modal" hidden role="dialog" aria-label="時代試衣鏡">
   <div class="mbox">
     <button class="x" id="mx" aria-label="關閉">×</button>
-    <div class="mframe"><canvas id="mc" width="600" height="1032"></canvas></div>
+    <div class="mframe"><canvas id="mc" width="600" height="1032" aria-label="時代試衣鏡"></canvas></div>
     <div class="mside">
       <h2>時代試衣鏡</h2>
-      <p class="lead">觀眾站上鏡前的腳印，裝置的鏡頭偵測身形，螢幕即時把不同時代的服裝「穿」到觀眾身上。這裡用示意人像模擬螢幕畫面。</p>
+      <p class="lead">換上不同服裝，看看衣著如何改變你對同一個人的想像。</p>
       <div class="seg" id="eras"><button data-era="modern">現代</button><button data-era="baroque">巴洛克</button><button data-era="rococo">洛可可</button><button data-era="neo">新古典</button></div>
       <div class="seg sm" id="gen"><button data-g="f">女裝</button><button data-g="m">男裝</button></div>
       <div id="info"><h3 id="ih"></h3><ul id="il"></ul><p id="ir" class="ref"></p></div>
@@ -135,37 +145,40 @@ Exhibit.zone('zone-2', {
         <p class="lab">把自己放進鏡子裡</p>
         <label class="btn">上傳臉部照片<input type="file" accept="image/*" id="ff" hidden></label>
         <button id="fcam">開啟鏡頭</button><button id="fclr" hidden>移除臉部</button>
-        <label id="fz" hidden>臉部大小 <input type="range" id="fzr" min="0.6" max="3.5" step="0.05" value="1.5"></label>
-        <p class="note" id="fnote">照片只在你的瀏覽器裡處理，不會上傳。放入後可在鏡中拖曳調整位置。</p>
+        <label id="fz" hidden>臉部大小 <input type="range" id="fzr" min="0.6" max="8" step="0.05" value="1.5"></label>
+        <p class="note" id="fnote">請用正面近照，在鏡中拖曳對準五官。照片只在本機處理，關閉試衣鏡會停止攝影。</p>
       </div>
     </div>
   </div>
 </div>`);
     const $ = s => document.querySelector(s), mp = $('#mp'), mc = $('#mc'), mctx = mc.getContext('2d');
-    let touched = false, lastCycle = 0, cycle = 0, stream = null;
-    function redraw() { M2.draw(tex.userData.c, 512, 880); tex.needsUpdate = true; if (!mp.hidden) M2.draw(mctx, 600, 1032); }
-    function change(k, v, user) { if (user) touched = true; if (MS[k] === v) return; MS.prev = { era: MS.era, g: MS.g }; MS[k] = v; MS.t0 = performance.now(); MS.p = 0; drawBtns(); sync(); }
+    let touched = false, lastCycle = performance.now(), cycle = 0, stream = null;
+    function redraw() { M2.draw(tex.userData.c, 512, 880); tex.needsUpdate = true; if (!mp.hidden) M2.draw(mctx, mc.width, mc.height); }
+    function change(k, v, user) { if (user) touched = true; if (MS[k] === v) return; MS.prev = { era: MS.era, g: MS.g }; MS[k] = v; MS.t0 = performance.now(); MS.p = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0; drawBtns(); sync(); if (MS.p===1) redraw(); }
     function setEra(e, user) { change('era', e, user); }
     function sync() {
       document.querySelectorAll('#eras button').forEach(b => b.classList.toggle('on', b.dataset.era === MS.era));
       document.querySelectorAll('#gen button').forEach(b => b.classList.toggle('on', b.dataset.g === MS.g));
       const C = M2.COSTUME[MS.era]; $('#ih').textContent = C.h; $('#il').innerHTML = C[MS.g].map(s => `<li>${s}</li>`).join(''); $('#ir').textContent = C.r;
+      mc.setAttribute('aria-label', ERA[MS.era].name + (MS.g === 'f' ? '女裝' : '男裝') + '換裝人偶');
       $('#fz').hidden = $('#fclr').hidden = !MS.face;
     }
-    function openMirror() { $('#card').hidden = true; mp.hidden = false; sync(); M2.draw(mctx, 600, 1032); $('#mx').focus(); }
+    ctx.zone.openMirror = openMirror;
+    function openMirror() { touched = true; $('.mbox').scrollTop = 0; $('#toast').style.opacity=0; $('#card').hidden = true; mp.hidden = false; sync(); M2.draw(mctx, mc.width, mc.height); $('#mx').focus({preventScroll:true}); }
     /* 沒人操作時自動輪播各時代 */
     ctx.onFrame(now => {
-      if (!touched && MS.p >= 1 && now - lastCycle > 3400) { lastCycle = now; cycle++; const nx = ['modern', 'baroque', 'rococo', 'neo'][cycle % 4]; MS.prev = { era: MS.era, g: MS.g }; if (nx === 'modern') MS.g = MS.g === 'f' ? 'm' : 'f'; MS.era = nx; MS.t0 = now; MS.p = 0; drawBtns(); sync(); }
-      if (MS.p < 1) { MS.p = Math.min(1, (now - MS.t0) / 800); redraw(); } else if (MS.face && MS.face.live) redraw();
+      if (!touched && !matchMedia('(prefers-reduced-motion: reduce)').matches && MS.p >= 1 && now - lastCycle > 6500) { lastCycle = now; cycle++; const nx = ['modern', 'baroque', 'rococo', 'neo'][cycle % 4]; MS.prev = { era: MS.era, g: MS.g }; if (nx === 'modern') MS.g = MS.g === 'f' ? 'm' : 'f'; MS.era = nx; MS.t0 = now; MS.p = 0; drawBtns(); sync(); }
+      if (MS.p < 1) { MS.p = Math.min(1, Math.max(0,now - MS.t0) / 800); redraw(); } else if (MS.face && MS.face.live) redraw();
     });
     function clearFace() { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } MS.face = null; $('#fcam').textContent = '開啟鏡頭'; sync(); redraw(); }
     $('#ff').addEventListener('change', e => { const f = e.target.files[0]; if (!f) return; if (stream) clearFace(); const im = new Image();
-      im.onload = () => { MS.face = { el: im, w: () => im.naturalWidth, h: () => im.naturalHeight, ready: () => true }; MS.ox = MS.oy = 0; touched = true; sync(); redraw(); }; im.src = URL.createObjectURL(f); e.target.value = ''; });
+      im.onerror = () => { URL.revokeObjectURL(im.src); $('#fnote').textContent = '無法讀取這張圖片，請改用 JPG 或 PNG。'; };
+      im.onload = () => { URL.revokeObjectURL(im.src); MS.face = { el: im, w: () => im.naturalWidth, h: () => im.naturalHeight, ready: () => true }; MS.ox = MS.oy = 0; touched = true; sync(); redraw(); }; im.src = URL.createObjectURL(f); e.target.value = ''; });
     $('#fcam').addEventListener('click', async () => {
       if (stream) { clearFace(); return; }
-      try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } }); const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.srcObject = stream; await v.play();
+      try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } }); if(mp.hidden){clearFace();return} const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.srcObject = stream; await v.play(); if(mp.hidden || !stream){clearFace();return}
         MS.face = { el: v, live: true, mirror: true, w: () => v.videoWidth || 640, h: () => v.videoHeight || 480, ready: () => v.readyState >= 2 }; MS.ox = MS.oy = 0; MS.zoom = 1.5; $('#fzr').value = 1.5; touched = true; $('#fcam').textContent = '關閉鏡頭'; sync(); }
-      catch (err) { stream = null; $('#fnote').textContent = '這個環境無法使用鏡頭（瀏覽器或頁面不允許）。可以改用「上傳臉部照片」。'; }
+      catch (err) { if(stream) clearFace(); $('#fnote').textContent = '這個環境無法使用鏡頭（瀏覽器或頁面不允許）。可以改用「上傳臉部照片」。'; }
     });
     $('#fclr').addEventListener('click', clearFace);
     $('#fzr').addEventListener('input', e => { MS.zoom = +e.target.value; redraw(); });
@@ -173,8 +186,10 @@ Exhibit.zone('zone-2', {
     $('#gen').addEventListener('click', e => { const b = e.target.closest('button'); if (b) change('g', b.dataset.g, true); });
     let drag = null;
     mc.addEventListener('pointerdown', e => { if (!MS.face) return; drag = { x: e.clientX, y: e.clientY }; mc.setPointerCapture(e.pointerId); });
-    mc.addEventListener('pointermove', e => { if (!drag) return; const k = mc.getBoundingClientRect().width / 600 * M2.unit(600, 1032); MS.ox += (e.clientX - drag.x) / k; MS.oy += (e.clientY - drag.y) / k; drag = { x: e.clientX, y: e.clientY }; redraw(); });
+    mc.addEventListener('pointermove', e => { if (!drag) return; const k = mc.clientWidth / mc.width * M2.unit(mc.width, mc.height); MS.ox += (e.clientX - drag.x) / k; MS.oy += (e.clientY - drag.y) / k; drag = { x: e.clientX, y: e.clientY }; redraw(); });
     mc.addEventListener('pointerup', () => { drag = null; });
+    new MutationObserver(()=>{if(mp.hidden && stream) clearFace()}).observe(mp,{attributes:true,attributeFilter:['hidden']});
+    addEventListener('pagehide',()=>{if(stream)clearFace()});
     $('#mx').addEventListener('click', () => { mp.hidden = true; });
     mp.addEventListener('click', e => { if (e.target === mp) mp.hidden = true; });
     drawBtns(); sync(); redraw();
