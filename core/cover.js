@@ -2,7 +2,7 @@
 window.mountExhibitionCover = function ({zones, enter, openArt, mirror, showMap}) {
   const picks = {
     'zone-1': {
-      title: '抱銀鼠的女子', artist: '達文西', img: 'zones/covers/ermine.jpg',
+      title: '抱銀鼠的女子', artist: '李奧納多・達文西', artId: 'first9', img: 'zones/first/9.jpg',
       prompt: '她和懷裡的銀鼠同時轉向一旁。\n畫框之外，誰吸引了她的目光？'
     },
     'zone-2': {
@@ -10,7 +10,7 @@ window.mountExhibitionCover = function ({zones, enter, openArt, mirror, showMap}
       prompt: '她盪向光裡，一隻鞋飛向空中。\n藏在暗處的人，正從哪裡看她？'
     },
     'zone-3': {
-      title: '艾蒂兒肖像一號', artist: '克林姆', img: 'zones/covers/adele.jpg',
+      title: '艾蒂兒肖像一號', artId: 'third6', artist: '克林姆', img: 'zones/covers/adele.jpg',
       prompt: '金色紋樣從衣裙延伸到背景。\n你先看見滿幅的金色，還是她的眼神？'
     },
     'zone-4': null

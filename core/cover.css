@@ -204,3 +204,9 @@ body:has(#cover:not([hidden])) #zl .zb{visibility:hidden!important}
  .kicker em{width:28px}
 }
 @media(max-height:550px){#cover[data-zone="zone-3"] #hero{height:calc(100% - 42px);top:42px}}
+/* 全館俯瞰的分區標籤 */
+#zl .zb.ready{width:auto;padding:9px 15px;border:1px solid #f3d99e;border-radius:4px;background:#f6e4c4f5;box-shadow:0 3px 12px #12090340}
+#zl .zb.ready:hover,#zl .zb.hot{background:#fff4d9}
+#zl .zb.ready b{font-size:clamp(15px,1.24vw,21px);letter-spacing:.07em}
+#zl .zb.ready i,#zl .zb.ready span{display:none}
+@media(max-width:760px){#zl{display:grid;grid-template-columns:repeat(2,auto);justify-content:center;bottom:10vh}#zl .zb.ready{padding:8px 13px}}

@@ -5,9 +5,6 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>凝視、慾望與權力｜藝術史中的女性形象建構</title>
 <meta name="description" content="凝視、慾望與權力。循四個展區探索藝術史中的女性形象，走進第二展區，體驗時代試衣鏡。">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="core/style.css">
 <!-- 各展區自己的樣式（新增展區時在這裡加一行） -->
 <link rel="stylesheet" href="zones/zone2/zone.css">
@@ -36,7 +33,7 @@
 </section>
 <button id="home">← 展覽首頁</button>
 <dialog id="catalog" aria-label="作品目錄">
-<div class="catHead"><h2>第二展區作品目錄</h2><button class="x" aria-label="關閉目錄" id="catClose">×</button></div>
+<div class="catHead"><h2>第一、二展區作品目錄</h2><button class="x" aria-label="關閉目錄" id="catClose">×</button></div>
 <div id="grid"></div>
 </dialog>
 <dialog id="zoom" aria-label="查看畫作"><button class="x" aria-label="關閉大圖" id="zoomClose">×</button><div id="pane"><img alt="" id="zoomImg"></div><button id="scale">放大細節 ＋</button></dialog>
@@ -65,13 +62,17 @@
 <div id="tip"></div>
 <div id="toast"></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="core/three.min.js"></script>
 <script src="core/cover.js"></script>
 <script src="core/core.js"></script>
 <script src="layout.js"></script>
 <!-- 各展區的程式（新增展區時在這裡加上它的檔案） -->
 <script src="zones/zone2/costumes.js"></script>
 <script src="zones/zone2/zone.js"></script>
+<script src="core/Reflector.js"></script>
+<script src="zones/zone1.js"></script>
+<script src="zones/zone3/zone.js"></script>
+<script src="zones/frames.js"></script>
 <script>Exhibit.start();</script>
 </body>
 </html>

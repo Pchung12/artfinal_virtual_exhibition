@@ -87,6 +87,11 @@ function start() {
     const len = Math.hypot(x2 - x1, z2 - z1);
     const m = new THREE.Mesh(new THREE.BoxGeometry(len, h, t), o.color ? M(o.color) : z.wallM);
     m.position.set((x1 + x2) / 2, y0 + h / 2, (z1 + z2) / 2); m.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
+    if (o.backColor) {
+      const materials = Array(6).fill(m.material);
+      materials[4] = M(o.backColor);
+      m.material = materials;
+    }
     z.group.add(m); walls.push(m);
     if (y0 < 1.8) blockers.push({ x1: x1 + z.ox, z1: z1 + z.oz, x2: x2 + z.ox, z2: z2 + z.oz });
   }
@@ -111,10 +116,12 @@ function start() {
       c.fillStyle = '#efe8da'; c.fillRect(0, 0, W, H); c.textBaseline = 'middle';
       if (a.tag) { c.fillStyle = a.color || '#8a7a62'; c.beginPath(); c.arc(44, 52, 11, 0, 7); c.fill(); c.fillStyle = '#6b5a44'; c.font = `500 26px ${SANS}`; c.fillText(a.tag, 66, 53); }
       c.fillStyle = '#1f1a14'; fitFont(c, a.title, 700, 48, SERIF, 480); c.fillText(a.title, 34, 122);
-      c.font = `500 26px ${SANS}`; c.fillStyle = '#3d342a'; c.fillText([a.artist, a.artistEn].filter(Boolean).join('　'), 34, 180, 490); c.fillText(a.year || '', 34, 222);
+      c.font = `500 26px ${SANS}`; c.fillStyle = '#3d342a'; c.fillText([a.artist, a.artistEn].filter(Boolean).join('　'), 34, 180, 490); c.fillText(a.year?.split('，')[0] || '', 34, 222,490);
       c.fillStyle = '#8a7a62'; c.font = `400 22px ${SANS}`; c.fillText('點擊看介紹', 34, 282);
     });
-    const pl = new THREE.Mesh(new THREE.PlaneGeometry(.56, .32), new THREE.MeshStandardMaterial({ map: pt, roughness: .8 })); pl.position.set(a.w / 2 + .5, 1.35 - a.cy, .01); g.add(pl);
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(.56, .32), new THREE.MeshStandardMaterial({ map: pt, roughness: .8 })); pl.position.set(a.w / 2 + .5, 1.35 - a.cy, .01);
+    if (z.id === 'zone-1' && a.id === 'first1') pl.position.set(0, -a.h / 2 - .37, .015);
+    g.add(pl);
     g.position.set(a.pos[0], a.cy, a.pos[1]); g.rotation.y = F[2];
     g.userData = { kind: 'art', idx: allArt.length };
     z.group.add(g); clickables.push(g);
@@ -142,8 +149,8 @@ function start() {
   const dirOf = (y, p) => V3(-Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p));
   let bx0 = 1e9, bx1 = -1e9, bz0 = 1e9, bz1 = -1e9;
   Z.forEach(z => { bx0 = Math.min(bx0, z.ox - z.w / 2); bx1 = Math.max(bx1, z.ox + z.w / 2); bz0 = Math.min(bz0, z.oz - z.d / 2); bz1 = Math.max(bz1, z.oz + z.d / 2); });
-  const O = { t: V3((bx0 + bx1) / 2, 0, (bz0 + bz1) / 2), r: Math.max(bx1 - bx0, bz1 - bz0) * 1.2 + 6, theta: .12, phi: .5 };
-  function ovPose() { const k = Math.max(1, 1.5 / cam.aspect), r = O.r * k; return { pos: V3(O.t.x + r * Math.sin(O.phi) * Math.sin(O.theta), r * Math.cos(O.phi), O.t.z + r * Math.sin(O.phi) * Math.cos(O.theta)), tgt: O.t.clone() }; }
+  const O = { t: V3((bx0 + bx1) / 2, 0, (bz0 + bz1) / 2), r: Math.max(bx1 - bx0, bz1 - bz0) * 1.2 + 6, theta: 0, phi: .24 };
+  function ovPose() { const k = Math.max(1, 1.2 / cam.aspect), r = O.r * k; return { pos: V3(O.t.x + r * Math.sin(O.phi) * Math.sin(O.theta), r * Math.cos(O.phi), O.t.z + r * Math.sin(O.phi) * Math.cos(O.theta)), tgt: O.t.clone() }; }
   function applyOverview() { const p = ovPose(); cam.position.copy(p.pos); cam.lookAt(p.tgt); if (cam.fov !== 50) { cam.fov = 50; cam.updateProjectionMatrix(); } }
   function applyView() { cam.position.copy(V.pos); cam.lookAt(V.pos.clone().add(dirOf(V.yaw, V.pitch))); if (cam.fov !== V.fov) { cam.fov = V.fov; cam.updateProjectionMatrix(); } }
   const zoneAt = p => Z.find(z => z.ready && Math.abs(p.x - z.ox) <= z.w / 2 && Math.abs(p.z - z.oz) <= z.d / 2);
@@ -163,7 +170,14 @@ function start() {
     if (!pts) { if (yaw != null) moveAlong([c, c], yaw, pitch, done); else toast('這裡走不過去，請先走到門口'); return; }
     moveAlong(pts, yaw, pitch, done);
   }
-  function goView(z, name, done) { const v = z.def.views[name]; walkTo(z.ox + v.x, z.oz + v.z, v.yaw, v.pitch || 0, done); markView(name); }
+  function goView(z, name, done) { const v = z.def.views[name];
+    if(z.id==='zone-1'||z.id==='zone-3'){
+      camTw=null;
+      V.pos.copy(W2(z,v.x,v.z));
+      V.yaw=v.yaw; V.pitch=0; V.fov=60;
+      markView(name); done?.(); return;
+    }
+    walkTo(z.ox + v.x, z.oz + v.z, v.yaw, v.pitch || 0, done); markView(name); }
   function markView(name) { document.querySelectorAll('#views button').forEach(b => b.classList.toggle('on', b.dataset.v === name)); }
 
   /* ---------- 介面 ---------- */
@@ -197,16 +211,32 @@ function start() {
     const a = allArt[i]; cardI = i;
     $('#ci').src = Exhibit.asset(a.img); $('#ci').alt = a.title;
     $('#ce').textContent = [a.tag, a.tagSub].filter(Boolean).join('・'); $('#ce').style.setProperty('--c', a.color || '#c9a35c');
-    $('#look').textContent=questions[a.id]; $('.cb').scrollTop=0; $('#ct').textContent = a.title; $('#cen').textContent = a.titleEn || '';
-    const rows = [['畫家', [a.artist, a.artistEn && '（' + a.artistEn + '）'].filter(Boolean).join('')], ['年代', a.year], ['媒材', a.medium || '油彩、畫布'], ['原作尺寸', a.size], ['收藏', a.location]].filter(r => r[1]);
+    $('#look').textContent=a.question || questions[a.id] || ''; $('#look').hidden=!$('#look').textContent; $('.cb').scrollTop=0; $('#ct').textContent = a.title; $('#cen').textContent = a.titleEn || '';
+    const rows = [['畫家', [a.artist, a.artistEn && '（' + a.artistEn + '）'].filter(Boolean).join('')], ['年代', a.year], ['藝術時期', a.period], ['媒材', a.medium || '油彩、畫布'], ['原作尺寸', a.size], ['收藏', a.location]].filter(r => r[1]);
     $('#cdl').innerHTML = rows.map(r => `<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('');
     $('#cd').textContent = a.desc || '';
+    if (a.source) {
+      const link = document.createElement('a');
+      link.href = a.source;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.style.color = 'inherit';
+      link.textContent = '查看館藏資料 ↗';
+      $('#cd').append(link);
+    }
     const same = allArt.filter(b => b.zone === a.zone); $('#cn').textContent = (same.indexOf(a) + 1) + ' / ' + same.length;
     document.querySelectorAll('.modal').forEach(m => m.hidden = true); $('#card').hidden = false;$('.cb').scrollTop=0;$('#cx').focus({preventScroll:true});tip.style.opacity=0;
   }
   function focusArt(i) {
     const a = allArt[i]; markView(null);
     const d = Math.min(5, Math.max(2.3, Math.max(a.w, a.h) * .95 + .6)); const p = a.center.clone().addScaledVector(a.n, d);
+    if(a.zone.id==='zone-1'||a.zone.id==='zone-3'){
+      camTw=null;
+      const distance=a.distance;
+      V.pos.copy(a.center).addScaledVector(a.n,distance);
+      V.pos.y=1.6; V.yaw=a.look; V.pitch=Math.atan2(a.cy-1.6,distance);
+      showCard(i); return;
+    }
     walkTo(p.x, p.z, a.look, Math.atan2(a.cy - 1.6, d) * .85); showCard(i);
   }
   function stepArt(k) { const a = allArt[cardI], same = allArt.filter(b => b.zone === a.zone); const n = same[(same.indexOf(a) + k + same.length) % same.length]; focusArt(allArt.indexOf(n)); }
@@ -218,7 +248,7 @@ function start() {
     if (mode !== 'overview') return; const s = z.def.views[z.def.start || Object.keys(z.def.views)[0]];
     V.pos.copy(W2(z, s.x, s.z)); V.yaw = s.yaw || 0; V.pitch = s.pitch || 0; V.fov = 60; cur = null; setZone(z);
     history.replaceState(null, '', '#' + z.id);
-    if (instant) { mode = 'inside'; setUI(); markView(z.def.start); return; }
+    if (instant || z.id==='zone-1' || z.id==='zone-3') { mode = 'inside'; setUI(); markView(z.def.start); return; }
     const from = cam.position.clone(), fromT = ovPose().tgt, toT = V.pos.clone().add(dirOf(V.yaw, V.pitch)), tg = V3(); mode = 'flying'; setUI();$('#home').hidden=true;
     camTw = { t0: performance.now(), dur: 1450, fn: e => { cam.position.lerpVectors(from, V.pos, e); tg.lerpVectors(fromT, toT, e); cam.lookAt(tg); cam.fov = 50 + 10 * e; cam.updateProjectionMatrix(); }, done: () => { mode = 'inside'; setUI(); $('#home').hidden=false; markView(z.def.start); } };
   }
@@ -248,7 +278,7 @@ function start() {
     if (drag) {
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
       if (mode === 'overview') { O.theta -= dx * .005; O.phi = Math.max(.2, Math.min(1.25, O.phi - dy * .004)); }
-      else if (mode === 'inside' && !camTw) { V.yaw += dx * .0042; V.pitch = Math.max(-1.1, Math.min(1.1, V.pitch + dy * .0042)); }
+      else if (mode === 'inside' && !camTw) { V.yaw += dx * .0028; V.pitch = Math.max(-1.1, Math.min(1.1, V.pitch + dy * .0028)); }
       tip.style.opacity = 0; ring.visible = false; return;
     }
     if (mode === 'flying') return;
@@ -284,7 +314,7 @@ function start() {
   function keyMove(dt) {
     if (!cover.hidden || zoom.open || catalog.open || !$('#card').hidden || mode !== 'inside' || camTw || document.querySelector('.modal:not([hidden])')) return;
     const f = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0), r = (keys.d ? 1 : 0) - (keys.a ? 1 : 0), turn = (keys.arrowleft ? 1 : 0) - (keys.arrowright ? 1 : 0);
-    V.yaw += turn * dt * 1.7; if (!f && !r) return;
+    V.yaw += turn * dt * 1.15; if (!f && !r) return;
     const sy = Math.sin(V.yaw), cy = Math.cos(V.yaw), sp = 2.6 * dt;
     const n = V3(V.pos.x + (-sy * f + cy * r) * sp, 1.6, V.pos.z + (-cy * f - sy * r) * sp);
     if (clear(V.pos, n)) { V.pos.copy(n); markView(null); }
@@ -299,7 +329,7 @@ function start() {
     if (camTw) { const r = Math.min(1, (now - camTw.t0) / camTw.dur); camTw.fn(ease(r)); if (r >= 1) { const d = camTw.done; camTw = null; d && d(); } }
     if(!cover.hidden||catalog.open||zoom.open||document.querySelector('#coverPreview[open]'))return;keyMove(dt);
     if (mode === 'overview') applyOverview(); else if (mode === 'inside') { applyView(); const z = zoneAt(V.pos); if (z) { setZone(z); if ($('#h1').textContent !== z.name) setUI(); } }
-    if (mode === 'overview') Z.forEach(z => { tmp.set(z.ox, z.ready ? 5 : 1.6, z.ready ? z.oz + z.d / 2 + 1.5 : z.oz).project(cam); z.el.style.transform = `translate(${(tmp.x + 1) / 2 * innerWidth}px,${(1 - tmp.y) / 2 * innerHeight}px) translate(-50%,-100%)`; z.el.style.visibility = tmp.z < 1 ? 'visible' : 'hidden'; });
+    if (mode === 'overview') Z.forEach(z => { tmp.set(z.ox, 1.6, z.oz).project(cam); z.el.style.transform = `translate(${(tmp.x + 1) / 2 * innerWidth}px,${(1 - tmp.y) / 2 * innerHeight}px) translate(-50%,-50%)`; z.el.style.visibility = tmp.z < 1 ? 'visible' : 'hidden'; });
     if (mode === 'inside' && cur) me.setAttribute('transform', `translate(${(V.pos.x - cur.ox).toFixed(2)} ${(V.pos.z - cur.oz).toFixed(2)}) rotate(${(-V.yaw * 180 / PI).toFixed(1)})`);
     frameFns.forEach(fn => fn(now, dt));
     if($('#card').hidden && !document.querySelector('.modal:not([hidden])')) R.render(scene, cam);
@@ -324,7 +354,12 @@ function start() {
   }
   function enterHall(){cover.hidden=true;if(mode==='overview')flyIn(space,true)}
   function openWork(i){
-    catalog.close();enterHall();focusArt(i);
+    catalog.close();
+    cover.hidden=true;
+    if(cur!==allArt[i].zone || mode!=='inside'){
+      camTw=null; mode='overview'; flyIn(allArt[i].zone,true);
+    }
+    focusArt(i);
   }
   function tryOn(era){
     enterHall();closePanels();
@@ -374,7 +409,7 @@ function start() {
       tile.onclick=()=>openWork(i);$('#grid').appendChild(tile);
     });
     document.querySelectorAll('[data-catalog]').forEach(b=>b.onclick=()=>catalog.showModal());
-    if(Z.some(z=>z.ready && location.hash==='#'+z.id))cover.hidden=true;
+    if(location.hash==='#map'||Z.some(z=>z.ready && location.hash==='#'+z.id))cover.hidden=true;
   }
   document.addEventListener('keydown',e=>{
     if(zoom.open||catalog.open||!cover.hidden||!$('#mp')?.hidden)return;
@@ -403,6 +438,18 @@ function start() {
       z.wallM = M(d.wallColor || '#22382f');
       const fl = new THREE.Mesh(new THREE.PlaneGeometry(z.w, z.d), d.floorColor ? M(d.floorColor) : M('#ffffff', { map: wood, roughness: .62 }));
       fl.rotation.x = -PI / 2; fl.userData.kind = 'floor'; z.group.add(fl); floors.push(fl);
+      for(const [x,offsetZ,width,depth] of d.extensions || []){
+        const landing=new THREE.Mesh(new THREE.PlaneGeometry(width,depth),fl.material);
+        landing.rotation.x=-PI/2;
+        landing.position.set(x,0,offsetZ);
+        landing.userData.kind='floor';
+        floors.push(landing);
+        z.group.add(landing);
+        const ceiling=new THREE.Mesh(landing.geometry,M('#ebe5db'));
+        ceiling.rotation.x=PI/2;
+        ceiling.position.set(x,H,offsetZ);
+        z.group.add(ceiling);
+      }
       if (!d.floorColor) { const t = wood.clone(); t.needsUpdate = true; t.repeat.set(z.w / 3, z.d / 3); fl.material.map = t; }
       if (d.ceiling !== false) {
         const ce = new THREE.Mesh(new THREE.PlaneGeometry(z.w, z.d), M('#ebe5db')); ce.rotation.x = PI / 2; ce.position.y = H; z.group.add(ce);
