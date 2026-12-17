@@ -4,18 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>凝視、慾望與權力｜藝術史中的女性形象建構</title>
-<meta name="description" content="凝視、慾望與權力。循四個展區探索藝術史中的女性形象，走進第二展區，體驗時代試衣鏡。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='8' fill='%230c1d19'/%3E%3Cpath d='M5 40V24a19 19 0 0 1 38 0v16H5M12 40V24a12 12 0 0 1 24 0v16M19 40V24a5 5 0 0 1 10 0v16M24 5v14' fill='none' stroke='%23efd6a7' stroke-width='2.5'/%3E%3C/svg%3E">
+<meta name="description" content="凝視、慾望與權力。循三個展區探索藝術史中的女性形象，走進第二展區，體驗時代試衣鏡。">
 <link rel="stylesheet" href="core/style.css">
 <!-- 各展區自己的樣式（新增展區時在這裡加一行） -->
 <link rel="stylesheet" href="zones/zone2/zone.css">
 <link rel="stylesheet" href="core/cover.css">
 </head>
 <body>
-<section id="cover" aria-label="四展區首頁">
+<section id="cover" aria-label="展覽首頁">
   <img id="hero" alt="">
   <header class="mast">
     <div class="identity"><svg viewBox="0 0 44 40" aria-hidden="true"><path d="M2 37V22a20 20 0 0 1 40 0v15M8 37V22a14 14 0 0 1 28 0v15M14 37V22a8 8 0 0 1 16 0v15M0 37h44M22 2v12"/></svg>認識藝術</div>
-    <nav><button data-catalog><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/></svg>作品目錄</button>
+    <nav><button id="aboutOpen" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M4 3h11l5 5v13H4zM15 3v5h5M8 12h8M8 16h8M8 8h4"/></svg>展覽概述</button>
+    <button data-catalog><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/></svg>作品目錄</button>
     <button id="overview"><svg viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17m6-14v17"/></svg>全館地圖</button></nav>
   </header>
   <main class="intro">
@@ -27,14 +29,47 @@
     <button id="try"><svg viewBox="0 0 24 28"><ellipse cx="12" cy="11" rx="8" ry="10"/><path d="M3 12a9 11 0 0 0 18 0M12 23v4M6 27h12M9 10l4-5m-3 9 5-7"/></svg>時代試衣鏡</button></div>
   </main>
   <footer class="foot">
-   <div class="turn"><button id="prevSlide" aria-label="上一展區">←</button><span id="count"></span><i></i><span id="total">04</span><button id="nextSlide" aria-label="下一展區">→</button></div>
+   <div class="turn"><button id="prevSlide" aria-label="上一展區">←</button><span id="count"></span><i></i><span id="total"></span><button id="nextSlide" aria-label="下一展區">→</button></div>
    <button id="caption"></button>
   </footer>
 </section>
 <button id="home">← 展覽首頁</button>
-<dialog id="catalog" aria-label="作品目錄">
-<div class="catHead"><h2>第一、二展區作品目錄</h2><button class="x" aria-label="關閉目錄" id="catClose">×</button></div>
+<dialog id="catalog" aria-labelledby="catalogTitle">
+<div class="catHead"><h2 id="catalogTitle">全館作品目錄</h2><button class="x" aria-label="關閉目錄" id="catClose">×</button></div>
 <div id="grid"></div>
+</dialog>
+<dialog id="about" aria-labelledby="aboutTitle">
+<div class="catHead"><h2 id="aboutTitle">展覽概述</h2><button class="x" aria-label="關閉展覽概述" id="aboutClose">×</button></div>
+<article class="about">
+  <p class="about-lead">凝視、慾望與權力<span>藝術史中的女性形象建構</span></p>
+  <section>
+    <h3>Background</h3>
+    <blockquote>
+      <p>一言以蔽之：男人行動，女人表現。男人注視女人。女人看自己被男人注視。這不僅決定了男人與女人之間的大部分關係，同時也影響了女人與自己的關係。<em>女人內在的審視者是男性：被審視者是女性。她把自己轉變成對象──尤其是視覺的對象：一種景觀。</em></p>
+      <cite>── John Berger，《Ways of Seeing》</cite>
+    </blockquote>
+  </section>
+  <section>
+    <h3>三個關鍵詞</h3>
+    <p>本展以三個關鍵詞，帶觀眾看向藝術史中的女性：</p>
+    <dl class="keys">
+      <div><dt>凝視</dt><dd>誰在看？畫中人看向哪裡？觀眾被安排在什麼位置？</dd></div>
+      <div><dt>慾望</dt><dd>這個形象滿足了誰的想像、宗教的理想，還是購買者的目光？</dd></div>
+      <div><dt>權力</dt><dd>誰出資、誰創作、誰收藏、誰決定什麼可以進入美術館？</dd></div>
+    </dl>
+  </section>
+  <section>
+    <h3>三個展區</h3>
+    <p>展覽依年代分為三章，從西元前走到 20 世紀初。我們無意講述一個「女性終於被解放」的進步故事，而是呈現同一個問題在不同時代、不同文化中，一再以新的形式出現。</p>
+    <ol class="chapters" id="aboutZones"></ol>
+  </section>
+  <section>
+    <h3>給觀眾</h3>
+    <p>走進展間的你，也是這個故事的一部分。每一幅畫都預設了一位觀眾，而此刻，那個位置正由你站著。</p>
+    <p class="about-q">當你看著她們，請也留意：你是怎麼看的？是什麼讓你這樣看？</p>
+  </section>
+  <p class="about-team">策展｜第二組　許均涵　吳幸倚　洪品齊　麥子樑　張詩韻　林予馨</p>
+</article>
 </dialog>
 <dialog id="zoom" aria-label="查看畫作"><button class="x" aria-label="關閉大圖" id="zoomClose">×</button><div id="pane"><img alt="" id="zoomImg"></div><button id="scale">放大細節 ＋</button></dialog>
 <dialog id="coverPreview" aria-labelledby="previewLabel"><button class="x" id="previewClose" aria-label="關閉大圖">×</button><img id="previewWork" alt=""><p id="previewLabel"></p></dialog>
@@ -44,7 +79,13 @@
 <header id="top">
   <button id="back" hidden>← 首頁</button>
   <div class="ttl"><h1 id="h1">凝視、慾望與權力</h1><p id="sub"></p></div>
-  <nav id="views" hidden></nav>
+  <nav id="views" aria-label="展區導覽" hidden>
+    <button id="prevZone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m8-8-8 8 8 8"/></svg>上一區</button>
+    <button id="entrance"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V10a7 7 0 0 1 14 0v11M9 21V10a3 3 0 0 1 6 0v11"/></svg>入口</button>
+    <button id="nextZone">下一區<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M13 4l8 8-8 8"/></svg></button>
+    <button id="zoneCatalog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/></svg>作品目錄</button>
+    <button id="zoneMap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17m6-14v17"/></svg>全館地圖</button>
+  </nav>
 </header>
 <p id="hint"></p>
 <svg id="map" hidden aria-label="展區平面圖"><g id="mapBase"></g><g id="me"><path class="cone" d="M0 0L-1.4-2.8A3.1 3.1 0 0 1 1.4-2.8Z"/><circle r=".38"/></g></svg>
@@ -55,7 +96,7 @@
     <span id="ce" class="chip"></span>
     <h2 id="ct"></h2><p id="cen" class="en"></p>
     <p id="look"></p>
-    <p id="cd"></p><dl id="cdl"></dl><button id="wear">試穿這個時代的服裝 ↗</button>
+    <dl id="cdl"></dl><p id="cd"></p><button id="wear">試穿這個時代的服裝 ↗</button>
     <div class="nav"><button id="cp">← 上一件</button><span id="cn"></span><button id="cnx">下一件 →</button></div>
   </div>
 </aside>
@@ -72,7 +113,7 @@
 <script src="core/Reflector.js"></script>
 <script src="zones/zone1.js"></script>
 <script src="zones/zone3/zone.js"></script>
-<script src="zones/frames.js"></script>
+<!-- EXHIBIT_ASSETS -->
 <script>Exhibit.start();</script>
 </body>
 </html>

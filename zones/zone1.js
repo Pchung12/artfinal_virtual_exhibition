@@ -1,10 +1,12 @@
 (() => {
   const pi = Math.PI;
   
-  const view = (label, x, z, yaw = 0) => ({ label, x, z, yaw });
+  const view = (label, x, z, yaw = 0, pitch = 0) => ({ label, x, z, yaw, pitch });
   const art = [
   {
     "id": "first1",
+    "desc": "愛與美的女神維納斯從海浪中誕生，乘著貝殼被西風之神吹送上岸，時序女神正要為她披上花袍。波提切利借用古典雕像「含羞的維納斯」的姿態，以優雅修長的線條，把神話化為文藝復興的理想之美。",
+    "question": "她以手遮掩身體，卻站在畫面正中央。這個姿態是為了誰而擺？",
     "tag": "神話中的她",
     "title": "維納斯的誕生",
     "titleEn": "The Birth of Venus",
@@ -27,6 +29,8 @@
   },
   {
     "id": "first2",
+    "desc": "身穿橄欖枝紋長袍的智慧女神帕拉斯，輕輕抓住半人馬的頭髮，象徵理性馴服本能與慾望。這件作品與梅迪奇家族關係密切，女神的形象也承載了贊助者的寓意。",
+    "question": "女神抓住半人馬的頭髮。這幅畫裡，掌握力量的是誰？",
     "tag": "神話中的她",
     "title": "帕拉斯與半人馬",
     "titleEn": "Pallas and the Centaur",
@@ -50,6 +54,8 @@
   },
   {
     "id": "first3",
+    "desc": "柑橘林中，維納斯站在畫面中央；右側西風之神追逐寧芙克洛里斯，使她化身為花神芙蘿拉，左側美惠三女神牽手共舞。畫中描繪了數百種花草，是文藝復興神話畫的經典。",
+    "question": "花神、美惠三女神與維納斯一字排開，你的目光最先停在誰身上？",
     "tag": "神話中的她",
     "title": "春",
     "titleEn": "Primavera / Allegory of Spring",
@@ -72,6 +78,8 @@
   },
   {
     "id": "first4",
+    "desc": "這幅祭壇畫原屬佛羅倫斯萬聖教堂。喬托讓聖母端坐寶座，以厚實的身體量感擺脫拜占庭繪畫的扁平樣式，同時依地位放大她的尺寸，使她成為信眾仰望的中心。",
+    "question": "聖母遠比身旁的天使與聖人巨大。畫家如何用尺寸告訴你她的地位？",
     "tag": "宗教中的她",
     "title": "莊嚴聖母",
     "titleEn": "Ognissanti Maestà",
@@ -95,6 +103,8 @@
   },
   {
     "id": "first5",
+    "desc": "綠色帷幕向兩側拉開，聖母抱著聖子踏雲而來，兩旁是教宗西斯篤二世與聖芭芭拉。畫面下方兩位托腮的小天使，後來成為流傳最廣的藝術圖像之一。",
+    "question": "聖母抱著聖子走向你。她的目光落在你身上，還是更遠的地方？",
     "tag": "宗教中的她",
     "title": "西斯廷聖母",
     "titleEn": "The Sistine Madonna",
@@ -117,6 +127,8 @@
   },
   {
     "id": "first6",
+    "desc": "在這幅圓形畫中，天使為聖母舉起星冠，她手持羽毛筆，在書頁上寫下《聖母頌》的經文。波提切利以細緻的金線與柔和的面容，塑造出神聖又溫婉的聖母形象。",
+    "question": "天使為她加冕，她低頭書寫。她是被讚頌的對象，還是書寫的人？",
     "tag": "宗教中的她",
     "title": "聖母頌",
     "titleEn": "Madonna of the Magnificat",
@@ -140,6 +152,8 @@
   },
   {
     "id": "first7",
+    "desc": "夏娃從樹上摘下果實遞給亞當，一旁引誘她的蛇被畫成帶有女性頭部、以蜥蜴般後腿站立的生物。這件小型木板畫原是二聯畫的左翼，清楚呈現了將原罪歸於女性的傳統觀念。",
+    "question": "夏娃伸手摘下果實。這幅畫讓誰為人類的墮落負責？",
     "tag": "宗教中的她",
     "title": "墮落",
     "titleEn": "The Fall / The Fall of Man",
@@ -162,6 +176,8 @@
   },
   {
     "id": "first8",
+    "desc": "一般認為畫中人是拉斐爾鍾愛的女子。畫家以大量篇幅描繪金白色的華麗衣袖與頭紗，頭紗在當時象徵已婚女性的身分，讓這幅肖像游移在真實女子與理想之美之間。",
+    "question": "華麗的衣袖幾乎佔滿畫面。這幅肖像想讓你記住她的什麼？",
     "tag": "肖像畫中的她",
     "title": "披紗中的少女",
     "titleEn": "La Velata / Woman with a Veil",
@@ -185,6 +201,8 @@
   },
   {
     "id": "first9",
+    "desc": "畫中人被認為是米蘭公爵盧多維科・斯福爾札的情人切奇利亞・加萊拉尼。她懷中的白鼬象徵純潔，也暗指公爵本人；達文西讓人物轉身望向畫外，打破了當時側面肖像的慣例。",
+    "question": "她和懷裡的銀鼠同時轉向一旁。畫框之外，誰吸引了她的目光？",
     "tag": "肖像畫中的她",
     "title": "抱銀鼠的女子",
     "titleEn": "Lady with an Ermine",
@@ -195,7 +213,7 @@
     "medium": "胡桃木板油彩（Oil on walnut panel）",
     "size": "約54.8 × 40.3 cm",
     "location": "波蘭克拉科夫恰爾托雷斯基博物館（Czartoryski Museum）",
-    "img": "zones/first/9.jpg",
+    "img": "zones/covers/ermine.jpg",
     "pos": [
       12.05,
       -4.97
@@ -207,6 +225,8 @@
   },
   {
     "id": "first10",
+    "desc": "一般認為畫中人是佛羅倫斯絲綢商人之妻麗莎・格拉迪尼。達文西以暈塗法柔化輪廓，使她的微笑若隱若現，並將這幅畫帶在身邊修改多年，直到晚年。",
+    "question": "無論你站在哪裡，她似乎都在看你。此刻，是誰在看誰？",
     "tag": "肖像畫中的她",
     "title": "蒙娜麗莎",
     "titleEn": "La Joconde / Mona Lisa",
@@ -230,6 +250,8 @@
   },
   {
     "id": "first11",
+    "desc": "安圭索拉是文藝復興時期少數享有國際聲譽的女畫家，後來進入西班牙宮廷任職。她在畫中正描繪聖母與聖子，以專業畫家的身分凝視觀者，從被畫的對象成為握有畫筆的人。",
+    "question": "她握著畫筆回望你。當女性成為作畫的人，觀看的位置改變了嗎？",
     "tag": "肖像畫中的她",
     "title": "畫架前的自畫像",
     "titleEn": "Self-Portrait at the Easel",
@@ -340,17 +362,20 @@
     [new T.CylinderGeometry(1,1,1,6),new T.SphereGeometry(1,6,4),new T.IcosahedronGeometry(1,0)].forEach((geo,i)=>{
       const mesh=new T.InstancedMesh(geo,new T.MeshLambertMaterial({emissive:0x080401}),parts[i].length);
       parts[i].forEach(([matrix,color],j)=>{mesh.setMatrixAt(j,matrix);mesh.setColorAt(j,color);});
-      mesh.frustumCulled=false;
+      // 實例位置分散在花圃內，使用整座花圃的包圍球，讓其他視角可以略過它。
+      geo.boundingSphere=new T.Sphere(V(-13.86,.7,-2.35),3.8);
+      mesh.frustumCulled=true;
       ctx.group.add(mesh);
     });
   }
   Exhibit.zone('zone-1', {
-    sub: '神話、宗教與肖像中的女性',
+    sub: '西元前至 16 世紀｜神話・宗教・肖像中的她',
     wallColor: '#1a252a',
     floorColor: '#79736c',
     start: 'entrance',
     walls: [
-      [-14.35,-9.25,2.35,-9.25,{t:.27}],[-14.35,-9.25,-14.35,9.25],[14.35,-9.25,14.35,9.25],
+      [-14.35,-9.25,2.35,-9.25,{t:.27}],[14.35,-9.25,14.35,9.25],
+      [-14.35,-9.25,-14.35,9.25],
       [-13.51,-5.77,-13.51,1.07,{t:.052,h:.075}],
       [-14.2,-5.77,-13.51,-5.77,{t:.052,h:.075}],
       [-14.2,1.07,-13.51,1.07,{t:.052,h:.075}],
@@ -363,14 +388,14 @@
       [9.75,-5.33,14.35,-5.33,{t:.6,h:3.25}],
       [9.65,0.55,14.35,0.55,{t:.6,h:3.25}]
     ],
-    portals: [[-9.7,6.75],[-13.27,4.35],[-13.27,2.55],[-6.6,4.35],[-6.6,2.55],
+    portals: [[-9.7,8],[-9.7,6.75],[-13.27,4.35],[-13.27,2.55],[-6.6,4.35],[-6.6,2.55],
       [-5.55,-7.05],[-.8,7.25],[3.25,4.45],[8.79,1.45],[8.79,-7.15],[12,-9.25]],
     views: {
-      entrance:view('入口',-9.72,8.57),
+      entrance:view('入口',-9.95,8.57),
       myth:view('神話',-10.5,-2.35,pi/2),
-      faith:view('宗教',-.6,-3.35,-pi/2),
-      eve:view('夏娃',-3.2,8.5),
-      portraits:view('肖像',12.05,-2.65),
+      faith:view('宗教',-.6,-3.35,-pi/2,.22),
+      eve:view('夏娃',-3.2,8.5,0,.12),
+      portraits:view('肖像',12.05,-2.45,0,.14),
       mirror:view('鏡子',8.78,4.7,pi),
       exit:view('往第二區',12,-7.25)
     },
@@ -383,9 +408,9 @@
       const { sign, SERIF, SANS } = ctx;
       sign(3.1, 1.95, (c, W, H) => {
         c.fillStyle = '#e8e0d0'; c.fillRect(0, 0, W, H); c.fillStyle = '#1f1a14'; c.textBaseline = 'top';
-        c.font = `700 120px ${SERIF}`; c.fillText('展區一', 70, 70); c.font = `500 56px ${SERIF}`; c.fillStyle = '#5a4a36'; c.fillText('神話・宗教・肖像', 72, 220);
+        c.font = `700 120px ${SERIF}`; c.fillText('第一展區', 70, 70); c.font = `500 56px ${SERIF}`; c.fillStyle = '#5a4a36'; c.fillText('西元前至 16 世紀', 72, 220);
         c.font = `400 38px ${SANS}`; c.fillStyle = '#2b241c';
-        ['從海上誕生的維納斯，', '到懷抱聖子的聖母，', '再到畫架前描繪自己的女畫家——', '十一件作品，邀你思考誰在看她，', '又是誰決定她的模樣。'].forEach((s, i) => c.fillText(s, 72, 310 + i * 52));
+        ['神話中的她、宗教中的她、肖像畫中的她：', '從海上誕生的維納斯、懷抱聖子的聖母，', '到畫架前描繪自己的女畫家。', '十一件作品，邀你思考誰在看她，', '又是誰出資、創作，決定她的模樣。'].forEach((s, i) => c.fillText(s, 72, 310 + i * 52, W - 130));
       }, [-9.95, 1.75, 3.152], pi);
 
       // 只對第一展區烘焙牆面與地面光照，避免多盞即時燈穿過隔牆。
@@ -502,6 +527,7 @@
       // 自畫像旁的走道盡頭，向左進入第二展區。
       const dark = (txt, size) => (c, W, H) => { c.fillStyle = '#1f1a14'; c.fillRect(0, 0, W, H); c.fillStyle = '#e9c98a'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${size}px ${SERIF}`; c.fillText(txt, W / 2, H / 2 + 4); };
       sign(1.7, .42, dark('← 往展區二', 64), [14.18, 2.7, -7.35], -pi/2);
+      sign(1.66, .42, dark('← 第一區入口', 56), [-5.72, 1.7, 8], -pi/2);
       // Only the outer walls block movement. Each curtain hangs in two gathered panels.
       function drape(x,z,angle,span){
         const frame=new T.Group();
@@ -531,6 +557,12 @@
       mirror.rotation.y=pi;
       mirror.position.set(8.78,1.55,9.07);
       ctx.group.add(mirror);
+      // 俯瞰及展牆背面不需要再渲染整個鏡中場景。
+      mirror.visible=false;
+      ctx.onFrame(()=>{
+        const p=ctx.camera.position;
+        mirror.visible=p.y<4.5 && p.x>ctx.zone.ox+2 && p.z>ctx.zone.oz-10;
+      });
     },
   });
 })();

@@ -2,18 +2,17 @@
 window.mountExhibitionCover = function ({zones, enter, openArt, mirror, showMap}) {
   const picks = {
     'zone-1': {
-      title: '抱銀鼠的女子', artist: '李奧納多・達文西', artId: 'first9', img: 'zones/first/9.jpg',
+      title: '抱銀鼠的女子', artist: '李奧納多・達文西', artId: 'first9', img: 'zones/covers/ermine.jpg',
       prompt: '她和懷裡的銀鼠同時轉向一旁。\n畫框之外，誰吸引了她的目光？'
     },
     'zone-2': {
-      title: '鞦韆', artist: '福拉哥納爾', img: 'zones/zone2/img/swing.jpg', artId: 'swing',
+      title: '鞦韆', artist: '讓-歐諾黑・福拉哥納爾', img: 'zones/zone2/img/swing.jpg', artId: 'swing',
       prompt: '她盪向光裡，一隻鞋飛向空中。\n藏在暗處的人，正從哪裡看她？'
     },
     'zone-3': {
-      title: '艾蒂兒肖像一號', artId: 'third6', artist: '克林姆', img: 'zones/covers/adele.jpg',
+      title: '艾蒂兒肖像一號', artId: 'third6', artist: '古斯塔夫・克林姆', img: 'zones/covers/adele.jpg',
       prompt: '金色紋樣從衣裙延伸到背景。\n你先看見滿幅的金色，還是她的眼神？'
-    },
-    'zone-4': null
+    }
   };
   const $ = sel => document.querySelector(sel);
   const cover = $('#cover'), hero = $('#hero'), caption = $('#caption');
@@ -59,6 +58,16 @@ window.mountExhibitionCover = function ({zones, enter, openArt, mirror, showMap}
   $('#enter').onclick = () => enter(zones[current]);
   $('#try').onclick = mirror;
   $('#overview').onclick = showMap;
+  // 展覽概述：整理自組內簡報的 Background，展區列表沿用 layout.js 與各展區設定。
+  const about = $('#about');
+  $('#aboutZones').innerHTML = zones.map(z => {
+    const theme = (z.def?.sub || '').split('｜').pop();
+    const count = z.ready ? (z.def.art?.length || 0) + ' 件作品' : '籌備中';
+    return '<li><b>' + z.name + '</b><span>' + (z.period || '') + '</span><em>' + theme + '<small>' + count + '</small></em></li>';
+  }).join('');
+  $('#aboutOpen').onclick = () => { about.showModal(); about.scrollTop = 0; };
+  $('#aboutClose').onclick = () => about.close();
+  about.onclick = e => { if (e.target === about) about.close(); };
   document.addEventListener('keydown',e=>{
     if(cover.hidden || document.querySelector('dialog[open]') || e.altKey || e.metaKey || e.ctrlKey) return;
     if(e.key==='ArrowLeft' || e.key==='ArrowRight'){

@@ -30,19 +30,44 @@ function fitFont(c, txt, weight, size, family, maxW) { let s = size; c.font = `$
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
 function start() {
+  function fail(error) {
+    console.error(error);
+    $('#lmsg').textContent = error.message || '展覽載入失敗，請重新整理。';
+  }
+  // 直接雙擊 index.html 時，跨檔案的 <img> 能顯示，但不能上傳到 WebGL。
+  // 只在這種情況載入圖版；單檔版已內嵌，網站則直接讀取各張圖片。
+  if (location.protocol === 'file:' && !window.EXHIBIT_ASSETS) {
+    const data = document.createElement('script');
+    const missing = () => fail(new Error('找不到離線圖版。請在專案資料夾執行 python build.py，再重新整理，或直接開啟打包好的「線上展覽.html」。'));
+    data.src = 'dist/assets.js';
+    data.onerror = missing;
+    data.onload = () => window.EXHIBIT_ASSETS ? init().catch(fail) : missing();
+    document.head.append(data);
+    return;
+  }
+  return init().catch(fail);
+}
+
+async function init() {
   const LAYOUT = window.EXHIBIT_LAYOUT;
-  if (!window.THREE) { $('#lmsg').textContent = '3D 函式庫載入失敗，請確認網路連線後重新整理。'; return; }
+  if (!window.THREE) { $('#lmsg').textContent = '3D 函式庫載入失敗，請確認展覽檔案完整後重新整理。'; return; }
   if (!LAYOUT) { $('#lmsg').textContent = '找不到 layout.js。'; return; }
   document.title = '凝視、慾望與權力｜藝術史中的女性形象建構';
 
   /* ---------- 基本場景 ---------- */
-  const R = new THREE.WebGLRenderer({ antialias: true });
-  R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.outputEncoding = THREE.sRGBEncoding;
+  let R;
+  try { R = new THREE.WebGLRenderer({ antialias: true }); }
+  catch { throw new Error('無法啟動 WebGL。請開啟瀏覽器的硬體加速並重新啟動瀏覽器。'); }
+  R.outputEncoding = THREE.sRGBEncoding;
   R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.05;
   $('#stage').appendChild(R.domElement);
-  const scene = new THREE.Scene(); scene.background = new THREE.Color('#15120f'); scene.fog = new THREE.Fog('#15120f', 90, 220);
-  const cam = new THREE.PerspectiveCamera(60, 1, .05, 500);
-  const ANISO = R.capabilities.getMaxAnisotropy();
+  // 展館最遠的兩點相距不到 65 公尺。俯瞰和窄螢幕縮遠時也要保留原來的顏色。
+  const scene = new THREE.Scene(); scene.background = new THREE.Color('#15120f');
+  const cam = new THREE.PerspectiveCamera(60, 1, .05, 1200);
+  const ANISO = Math.min(4, R.capabilities.getMaxAnisotropy());
+  let dirty = true;
+  const invalidate = () => { dirty = true; };
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
   const M = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .9, metalness: 0 }, o || {}));
   const goldM = M('#b8893a', { metalness: .65, roughness: .35 });
@@ -93,6 +118,8 @@ function start() {
       m.material = materials;
     }
     z.group.add(m); walls.push(m);
+    // 鳥瞰時移除門楣，讓俯視圖與小地圖都能看出展區間的開口。
+    if (y0 >= 3) frameFns.push(() => { m.visible = cam.position.y < y0 + h; });
     if (y0 < 1.8) blockers.push({ x1: x1 + z.ox, z1: z1 + z.oz, x2: x2 + z.ox, z2: z2 + z.oz });
   }
   function placeholder(z) {
@@ -104,7 +131,7 @@ function start() {
     });
   }
   function buildArt(z, a, i, im) {
-    const ar = im ? im.naturalHeight / im.naturalWidth : .75; a.h = a.w * ar; a.cy = a.y3d || Math.max(1.7, a.h / 2 + .7);
+    const ar = im.height / im.width; a.h = a.w * ar; a.cy = a.y3d || Math.max(1.7, a.h / 2 + .7);
     const F = { E: [1, 0, PI / 2], W: [-1, 0, -PI / 2], N: [0, -1, PI], S: [0, 1, 0] }[a.face || 'S'];
     const g = new THREE.Group();
     const tex = new THREE.Texture(im); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = ANISO; tex.needsUpdate = true;
@@ -112,6 +139,7 @@ function start() {
     g.add(new THREE.Mesh(new THREE.BoxGeometry(a.w + .05, a.h + .05, .084), M('#231b12')));
     const pic = new THREE.Mesh(new THREE.PlaneGeometry(a.w, a.h), new THREE.MeshStandardMaterial({ map: tex, roughness: .78, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: .22 })); pic.position.z = .044; g.add(pic);
     const glow = new THREE.Mesh(new THREE.PlaneGeometry(a.w + 1.8, a.h + 2.4), new THREE.MeshBasicMaterial({ map: wash, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); glow.position.set(0, .3, -.03); g.add(glow);
+    glow.raycast = () => {}; // 光暈的透明區域不能攔截地板和旁邊作品的點擊
     const pt = ctex(560, 320, (c, W, H) => {
       c.fillStyle = '#efe8da'; c.fillRect(0, 0, W, H); c.textBaseline = 'middle';
       if (a.tag) { c.fillStyle = a.color || '#8a7a62'; c.beginPath(); c.arc(44, 52, 11, 0, 7); c.fill(); c.fillStyle = '#6b5a44'; c.font = `500 26px ${SANS}`; c.fillText(a.tag, 66, 53); }
@@ -130,8 +158,9 @@ function start() {
   }
   function makeCtx(z) {
     return {
-      THREE, scene, group: z.group, zone: z, renderer: R, SERIF, SANS,
-      mat: M, gold: goldM, texture: ctex,
+      THREE, scene, camera: cam, group: z.group, zone: z, renderer: R, SERIF, SANS,
+      mat: M, gold: goldM, texture: ctex, invalidate,
+      isActive: () => mode === 'inside' && cur === z,
       /** 牆上的文字牌：draw(ctx2d, 寬px, 高px)；pos 為展區內座標 [x,y,z]；rotY 0＝朝南(+z) */
       sign(w, h, draw, pos, rotY, o) { const t = ctex(Math.round(w * 300), Math.round(h * 300), draw); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, roughness: .85, side: (o && o.doubleSide) ? THREE.DoubleSide : THREE.FrontSide, transparent: !!(o && o.transparent) })); m.position.set(pos[0], pos[1], pos[2]); m.rotation.y = rotY || 0; z.group.add(m); return m; },
       /** 讓物件可以點擊：opts = { onClick(), tip: '滑過時的文字' } */
@@ -149,10 +178,27 @@ function start() {
   const dirOf = (y, p) => V3(-Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p));
   let bx0 = 1e9, bx1 = -1e9, bz0 = 1e9, bz1 = -1e9;
   Z.forEach(z => { bx0 = Math.min(bx0, z.ox - z.w / 2); bx1 = Math.max(bx1, z.ox + z.w / 2); bz0 = Math.min(bz0, z.oz - z.d / 2); bz1 = Math.max(bz1, z.oz + z.d / 2); });
-  const O = { t: V3((bx0 + bx1) / 2, 0, (bz0 + bz1) / 2), r: Math.max(bx1 - bx0, bz1 - bz0) * 1.2 + 6, theta: 0, phi: .24 };
-  function ovPose() { const k = Math.max(1, 1.2 / cam.aspect), r = O.r * k; return { pos: V3(O.t.x + r * Math.sin(O.phi) * Math.sin(O.theta), r * Math.cos(O.phi), O.t.z + r * Math.sin(O.phi) * Math.cos(O.theta)), tgt: O.t.clone() }; }
+  // 依展館長寬取景，為下方操作提示和窄螢幕的選區按鈕留白。
+  const overviewRadius = Math.max((bx1 - bx0) * 1.2, (bz1 - bz0) * 1.4) + 6;
+  const overviewWidth = (bx1 - bx0) * 1.5 + 6;
+  const O = { t: V3((bx0 + bx1) / 2, 0, (bz0 + bz1) / 2), r: overviewRadius, theta: 0, phi: .24 };
+  function ovPose() {
+    const k = Math.max(innerWidth <= 760 ? 1.25 : 1, overviewWidth / (overviewRadius * cam.aspect));
+    const r = O.r * k;
+    return { pos: V3(O.t.x + r * Math.sin(O.phi) * Math.sin(O.theta), r * Math.cos(O.phi), O.t.z + r * Math.sin(O.phi) * Math.cos(O.theta)), tgt: O.t.clone() };
+  }
   function applyOverview() { const p = ovPose(); cam.position.copy(p.pos); cam.lookAt(p.tgt); if (cam.fov !== 50) { cam.fov = 50; cam.updateProjectionMatrix(); } }
-  function applyView() { cam.position.copy(V.pos); cam.lookAt(V.pos.clone().add(dirOf(V.yaw, V.pitch))); if (cam.fov !== V.fov) { cam.fov = V.fov; cam.updateProjectionMatrix(); } }
+  function viewFov() {
+    // 直式螢幕保留足夠的水平視角，避免裁掉畫框兩側。
+    const width = Math.min(1, cam.aspect / .96);
+    return Math.min(112, 360 / PI * Math.atan(Math.tan(V.fov * PI / 360) / width));
+  }
+  function applyView() {
+    cam.position.copy(V.pos);
+    cam.lookAt(V.pos.clone().add(dirOf(V.yaw, V.pitch)));
+    const fov = viewFov();
+    if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
+  }
   const zoneAt = p => Z.find(z => z.ready && Math.abs(p.x - z.ox) <= z.w / 2 && Math.abs(p.z - z.oz) <= z.d / 2);
 
   function moveAlong(pts, toYaw, toPitch, done) {
@@ -170,23 +216,49 @@ function start() {
     if (!pts) { if (yaw != null) moveAlong([c, c], yaw, pitch, done); else toast('這裡走不過去，請先走到門口'); return; }
     moveAlong(pts, yaw, pitch, done);
   }
-  function goView(z, name, done) { const v = z.def.views[name];
-    if(z.id==='zone-1'||z.id==='zone-3'){
-      camTw=null;
-      V.pos.copy(W2(z,v.x,v.z));
-      V.yaw=v.yaw; V.pitch=0; V.fov=60;
-      markView(name); done?.(); return;
+  function goView(z, name, done) {
+    const v = z.def.views[name];
+    if (name === 'entrance' || motion.matches) {
+      camTw = null;
+      V.pos.copy(W2(z, v.x, v.z));
+      V.yaw = v.yaw || 0; V.pitch = v.pitch || 0; V.fov = 60;
+      invalidate();
+      done?.();
+      return;
     }
-    walkTo(z.ox + v.x, z.oz + v.z, v.yaw, v.pitch || 0, done); markView(name); }
-  function markView(name) { document.querySelectorAll('#views button').forEach(b => b.classList.toggle('on', b.dataset.v === name)); }
+    walkTo(z.ox + v.x, z.oz + v.z, v.yaw, v.pitch || 0, done);
+  }
 
   /* ---------- 介面 ---------- */
   const hint = $('#hint'), mapEl = $('#map'), me = $('#me');
+  const route = Z.filter(z => z.ready);
+  const neighbor = step => route[(route.indexOf(cur) + step + route.length) % route.length];
+  function changeZone(step) {
+    if (mode !== 'inside') return;
+    enterZone(neighbor(step));
+  }
+  $('#prevZone').onclick = () => changeZone(-1);
+  $('#nextZone').onclick = () => changeZone(1);
+  $('#entrance').onclick = () => {
+    if (mode !== 'inside') return;
+    closePanels();
+    ring.visible = false;
+    tip.style.opacity = 0;
+    goView(cur, cur.def.views.entrance ? 'entrance' : cur.def.start);
+  };
+  $('#zoneCatalog').onclick = () => openCatalog(cur);
+  $('#zoneMap').onclick = showMap;
   function setZone(z) {
     if (z === cur) return; cur = z;
-    if(z){cover.hidden=true;selectCover?.(z.id);} if (z && mode !== 'overview') history.replaceState(null, '', '#' + z.id);
-    $('#views').innerHTML = z ? Object.entries(z.def.views).filter(([, v]) => v.label).map(([k, v]) => `<button data-v="${esc(k)}">${esc(v.label)}</button>`).join('') : '';
-    if(z){const b=document.createElement('button');b.textContent='作品目錄';b.onclick=()=>catalog.showModal();$('#views').append(b)} drawMap();
+    if (z) {
+      cover.hidden = true;
+      if (cover.dataset.zone !== z.id) selectCover?.(z.id);
+      if (location.hash !== '#' + z.id) history.replaceState(null, '', '#' + z.id);
+    }
+    invalidate();
+    $('#prevZone').title = '前往' + neighbor(-1).name;
+    $('#nextZone').title = '前往' + neighbor(1).name;
+    drawMap();
   }
   function setUI() {
     const ins = mode === 'inside';
@@ -194,6 +266,7 @@ function start() {
     const z = mode === 'overview' ? null : cur;
     $('#h1').textContent = z ? z.name : LAYOUT.title; $('#sub').textContent = z ? (z.def.sub || '') : (LAYOUT.subtitle || '');
     hint.textContent=ins?'拖曳環顧　·　點畫作細看　·　點地板移動':'拖曳旋轉展場　·　選擇展區進入';
+    hint.hidden = mode === 'flying';
     if (!ins) closePanels();
   }
   function closePanels() { $('#card').hidden = true; document.querySelectorAll('.modal').forEach(m => m.hidden = true); }
@@ -209,10 +282,12 @@ function start() {
   }
   function showCard(i) {
     const a = allArt[i]; cardI = i;
+    $('#wear').hidden = !a.costumeEra;
     $('#ci').src = Exhibit.asset(a.img); $('#ci').alt = a.title;
-    $('#ce').textContent = [a.tag, a.tagSub].filter(Boolean).join('・'); $('#ce').style.setProperty('--c', a.color || '#c9a35c');
+    $('#ce').textContent = [a.zone.name, a.tag].filter(Boolean).join('・'); $('#ce').style.setProperty('--c', a.color || '#c9a35c');
     $('#look').textContent=a.question || questions[a.id] || ''; $('#look').hidden=!$('#look').textContent; $('.cb').scrollTop=0; $('#ct').textContent = a.title; $('#cen').textContent = a.titleEn || '';
-    const rows = [['畫家', [a.artist, a.artistEn && '（' + a.artistEn + '）'].filter(Boolean).join('')], ['年代', a.year], ['藝術時期', a.period], ['媒材', a.medium || '油彩、畫布'], ['原作尺寸', a.size], ['收藏', a.location]].filter(r => r[1]);
+    // 欄位名稱與組內簡報一致，各展區作品卡使用同一套順序。
+    const rows = [['作者', [a.artist, a.artistEn && '（' + a.artistEn + '）'].filter(Boolean).join('')], ['年代', a.year], ['藝術時期', a.period], ['媒材', a.medium], ['尺寸', a.size], ['現藏地', a.location]].filter(r => r[1]);
     $('#cdl').innerHTML = rows.map(r => `<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('');
     $('#cd').textContent = a.desc || '';
     if (a.source) {
@@ -228,7 +303,8 @@ function start() {
     document.querySelectorAll('.modal').forEach(m => m.hidden = true); $('#card').hidden = false;$('.cb').scrollTop=0;$('#cx').focus({preventScroll:true});tip.style.opacity=0;
   }
   function focusArt(i) {
-    const a = allArt[i]; markView(null);
+    const a = allArt[i];
+    V.fov = 60;
     const d = Math.min(5, Math.max(2.3, Math.max(a.w, a.h) * .95 + .6)); const p = a.center.clone().addScaledVector(a.n, d);
     if(a.zone.id==='zone-1'||a.zone.id==='zone-3'){
       camTw=null;
@@ -242,23 +318,44 @@ function start() {
   function stepArt(k) { const a = allArt[cardI], same = allArt.filter(b => b.zone === a.zone); const n = same[(same.indexOf(a) + k + same.length) % same.length]; focusArt(allArt.indexOf(n)); }
   $('#cx').addEventListener('click', () => { $('#card').hidden = true; });
   $('#cp').addEventListener('click', () => stepArt(-1)); $('#cnx').addEventListener('click', () => stepArt(1));
-  $('#views').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || mode !== 'inside') return; closePanels(); const v = cur.def.views[b.dataset.v]; goView(cur, b.dataset.v, v.arrive ? () => v.arrive() : null); });
-
-  function flyIn(z, instant) {
-    if (mode !== 'overview') return; const s = z.def.views[z.def.start || Object.keys(z.def.views)[0]];
-    V.pos.copy(W2(z, s.x, s.z)); V.yaw = s.yaw || 0; V.pitch = s.pitch || 0; V.fov = 60; cur = null; setZone(z);
-    history.replaceState(null, '', '#' + z.id);
-    if (instant || z.id==='zone-1' || z.id==='zone-3') { mode = 'inside'; setUI(); markView(z.def.start); return; }
-    const from = cam.position.clone(), fromT = ovPose().tgt, toT = V.pos.clone().add(dirOf(V.yaw, V.pitch)), tg = V3(); mode = 'flying'; setUI();$('#home').hidden=true;
-    camTw = { t0: performance.now(), dur: 1450, fn: e => { cam.position.lerpVectors(from, V.pos, e); tg.lerpVectors(fromT, toT, e); cam.lookAt(tg); cam.fov = 50 + 10 * e; cam.updateProjectionMatrix(); }, done: () => { mode = 'inside'; setUI(); $('#home').hidden=false; markView(z.def.start); } };
+  function enterZone(z, { zoomFrom } = {}) {
+    if (mode === 'flying') return;
+    stopNavigation();
+    closePanels();
+    const s = z.def.views[z.def.start || Object.keys(z.def.views)[0]];
+    V.pos.copy(W2(z, s.x, s.z)); V.yaw = s.yaw || 0; V.pitch = s.pitch || 0; V.fov = 60;
+    setZone(z);
+    if (!zoomFrom || motion.matches) {
+      mode = 'inside';
+      applyView();
+      setUI();
+      return;
+    }
+    applyOverview();
+    const from = cam.position.clone();
+    const pitch = O.phi - PI / 2;
+    const yaw = O.theta;
+    const yawDelta = wrap(V.yaw - yaw);
+    mode = 'flying'; setUI(); $('#home').hidden = true;
+    // 地圖已顯示全館，直接從使用者目前的視角拉近。
+    const hold = zoomFrom === 'cover' ? 420 : 0, zoom = 1450;
+    camTw = { t0: null, dur: hold + zoom, fn(_, t) {
+      const u = Math.max(0, (t * (hold + zoom) - hold) / zoom);
+      const e = u * u * (3 - 2 * u);
+      // 先看清完整平面，再靠近目標；最後一段才把視線由俯視轉到平視。
+      const k = 1 - Math.pow(1 - e, 2);
+      const turn = Math.max(0, (u - .36) / .64);
+      const angle = turn * turn * (3 - 2 * turn);
+      cam.position.lerpVectors(from, V.pos, k);
+      cam.rotation.set(pitch + (V.pitch - pitch) * angle, yaw + yawDelta * angle, 0, 'YXZ');
+      cam.fov = 50 + (viewFov() - 50) * e;
+      cam.updateProjectionMatrix();
+    }, done() {
+      mode = 'inside'; setUI(); $('#home').hidden = false;
+    } };
   }
-  function flyOut() {
-    if (mode !== 'inside') return; history.replaceState(null, '', location.pathname + location.search);
-    const from = cam.position.clone(), fromT = V.pos.clone().add(dirOf(V.yaw, V.pitch)), to = ovPose(), tg = V3(); mode = 'flying'; setUI(); $('#h1').textContent = LAYOUT.title;
-    camTw = { t0: performance.now(), dur: 450, fn: e => { cam.position.lerpVectors(from, to.pos, e); tg.lerpVectors(fromT, to.tgt, e); cam.lookAt(tg); cam.fov = V.fov + (50 - V.fov) * e; cam.updateProjectionMatrix(); }, done: () => { mode = 'overview'; setUI(); } };
-  }
-  $('#back').onclick=()=>{flyOut();camTw=null;mode='overview';applyOverview();setUI();showCover()};
-  function pickZone(z) { if (z.ready) flyIn(z,matchMedia('(prefers-reduced-motion:reduce)').matches); else toast([z.name,z.period,'籌備中'].filter(Boolean).join('　·　')); }
+  $('#back').onclick = showCover;
+  function pickZone(z) { if (z.ready) enterZone(z, { zoomFrom: 'map' }); else toast([z.name,z.period,'籌備中'].filter(Boolean).join('　·　')); }
   let hot = null;
   function setHot(z) { if (z === hot) return; if (hot) { hot.el.classList.remove('hot'); hot.floor && hot.floor.material.color.set('#25211d'); } hot = z; if (z) { z.el.classList.add('hot'); z.floor && z.floor.material.color.set('#4a3f2f'); } }
 
@@ -284,6 +381,7 @@ function start() {
     if (mode === 'flying') return;
     const h = pick(e.clientX, e.clientY);
     if (mode === 'overview') { setHot(h ? h.zone : null); cv.style.cursor = h ? 'pointer' : 'grab'; return; }
+    if (ring.visible || h?.kind === 'floor') invalidate();
     ring.visible = !!(h && h.kind === 'floor'); if (ring.visible) ring.position.set(h.point.x, .02, h.point.z);
     let label = '';
     if (h && h.kind === 'art') label = allArt[h.obj.userData.idx].title + '・點擊看介紹';
@@ -295,17 +393,17 @@ function start() {
     const d = drag; drag = null; if (!d) return;
     if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 6 || performance.now() - d.t > 600 || mode === 'flying') return;
     const h = pick(e.clientX, e.clientY); if (!h) return;
-    if (mode === 'overview') { pickZone(h.zone); return; }
+    if (mode === 'overview') { setHot(null); pickZone(h.zone); return; }
     if (h.kind === 'art') focusArt(h.obj.userData.idx);
-    else if (h.kind === 'custom') { markView(null); h.obj.userData.opts.onClick && h.obj.userData.opts.onClick(); }
-    else if (h.kind === 'floor') { markView(null); walkTo(h.point.x, h.point.z); }
+    else if (h.kind === 'custom') { tip.style.opacity = 0; h.obj.userData.opts.onClick?.(); invalidate(); }
+    else if (h.kind === 'floor') { walkTo(h.point.x, h.point.z); }
   });
-  cv.addEventListener('pointerleave', () => { tip.style.opacity = 0; ring.visible = false; if (mode === 'overview') setHot(null); });
+  cv.addEventListener('pointerleave', () => { tip.style.opacity = 0; if (ring.visible) invalidate(); ring.visible = false; if (mode === 'overview') setHot(null); });
   cv.addEventListener('wheel', e => { e.preventDefault(); if (mode === 'overview') O.r = Math.max(15, Math.min(160, O.r * (1 + e.deltaY * .001))); else if (mode === 'inside') V.fov = Math.max(28, Math.min(80, V.fov + e.deltaY * .03)); }, { passive: false });
   mapEl.addEventListener('click', e => {
     if (mode !== 'inside' || !cur) return; const a = e.target.closest('.art'); if (a) { focusArt(+a.dataset.i); return; }
     const pt = mapEl.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const p = pt.matrixTransform(mapEl.getScreenCTM().inverse());
-    if (Math.abs(p.x) < cur.w / 2 && Math.abs(p.y) < cur.d / 2) { markView(null); walkTo(cur.ox + p.x, cur.oz + p.y); }
+    if (Math.abs(p.x) < cur.w / 2 && Math.abs(p.y) < cur.d / 2) { walkTo(cur.ox + p.x, cur.oz + p.y); }
   });
   const keys = {};
   addEventListener('keydown', e => { if (e.target.closest && e.target.closest('input,textarea')) return; if(zoom.open||catalog.open||!cover.hidden)return;if (e.key === 'Escape') closePanels(); keys[e.key.toLowerCase()] = true; });
@@ -317,22 +415,40 @@ function start() {
     V.yaw += turn * dt * 1.15; if (!f && !r) return;
     const sy = Math.sin(V.yaw), cy = Math.cos(V.yaw), sp = 2.6 * dt;
     const n = V3(V.pos.x + (-sy * f + cy * r) * sp, 1.6, V.pos.z + (-cy * f - sy * r) * sp);
-    if (clear(V.pos, n)) { V.pos.copy(n); markView(null); }
+    if (clear(V.pos, n)) { V.pos.copy(n); }
   }
 
   /* ---------- 迴圈 ---------- */
-  function resize() { R.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
+  function resize() {
+    // 限制高像素密度螢幕的繪製負擔，作品卡和放大圖不受影響。
+    R.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt(3200000 / (innerWidth * innerHeight))));
+    R.setSize(innerWidth, innerHeight);
+    cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); invalidate();
+  }
+  cv.addEventListener('webglcontextrestored', invalidate);
   addEventListener('resize', resize); resize();
-  const tmp = V3(); let last = performance.now();
+  const tmp = V3(), lastPose = new THREE.Matrix4(), lastProjection = new THREE.Matrix4();
+  let last = performance.now();
   function loop(now) {
     requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now;
-    if (camTw) { const r = Math.min(1, (now - camTw.t0) / camTw.dur); camTw.fn(ease(r)); if (r >= 1) { const d = camTw.done; camTw = null; d && d(); } }
+    if (camTw) {
+      if (camTw.t0 == null) camTw.t0 = now;
+      const r = Math.max(0, Math.min(1, (now - camTw.t0) / camTw.dur));
+      camTw.fn(ease(r), r);
+      if (r >= 1) { const d = camTw.done; camTw = null; d?.(); }
+    }
     if(!cover.hidden||catalog.open||zoom.open||document.querySelector('#coverPreview[open]'))return;keyMove(dt);
     if (mode === 'overview') applyOverview(); else if (mode === 'inside') { applyView(); const z = zoneAt(V.pos); if (z) { setZone(z); if ($('#h1').textContent !== z.name) setUI(); } }
+    frameFns.forEach(fn => fn(now, dt));
+    if (!$('#card').hidden || document.querySelector('.modal:not([hidden])')) return;
+    cam.updateMatrixWorld();
+    if (!dirty && lastPose.equals(cam.matrixWorld) && lastProjection.equals(cam.projectionMatrix)) return;
+    dirty = false;
+    lastPose.copy(cam.matrixWorld);
+    lastProjection.copy(cam.projectionMatrix);
     if (mode === 'overview') Z.forEach(z => { tmp.set(z.ox, 1.6, z.oz).project(cam); z.el.style.transform = `translate(${(tmp.x + 1) / 2 * innerWidth}px,${(1 - tmp.y) / 2 * innerHeight}px) translate(-50%,-50%)`; z.el.style.visibility = tmp.z < 1 ? 'visible' : 'hidden'; });
     if (mode === 'inside' && cur) me.setAttribute('transform', `translate(${(V.pos.x - cur.ox).toFixed(2)} ${(V.pos.z - cur.oz).toFixed(2)}) rotate(${(-V.yaw * 180 / PI).toFixed(1)})`);
-    frameFns.forEach(fn => fn(now, dt));
-    if($('#card').hidden && !document.querySelector('.modal:not([hidden])')) R.render(scene, cam);
+    R.render(scene, cam);
   }
 
   /* ---------- 啟動 ---------- */
@@ -348,16 +464,40 @@ function start() {
     odalisque:'當畫中的她回過頭，你還覺得只有自己在看嗎？'
   };
   let selectCover;
+  function stopNavigation() {
+    camTw = null;
+    drag = null;
+    setHot(null);
+    ring.visible = false;
+    tip.style.opacity = 0;
+  }
+  function resetOverview() {
+    invalidate();
+    stopNavigation();
+    mode = 'overview';
+    cur = null;
+    O.theta = 0; O.phi = .24; O.r = overviewRadius;
+    $('#home').hidden = false;
+    document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
+    applyOverview();
+    setUI();
+  }
   function showCover() {
+    resetOverview();
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
     cover.hidden = false;
     $('#nextSlide').focus({preventScroll:true});
   }
-  function enterHall(){cover.hidden=true;if(mode==='overview')flyIn(space,true)}
+  function showMap() {
+    history.replaceState(null, '', '#map');
+    followLocation();
+  }
+  function enterHall(){cover.hidden=true;if(mode==='overview')enterZone(space)}
   function openWork(i){
     catalog.close();
     cover.hidden=true;
     if(cur!==allArt[i].zone || mode!=='inside'){
-      camTw=null; mode='overview'; flyIn(allArt[i].zone,true);
+      enterZone(allArt[i].zone);
     }
     focusArt(i);
   }
@@ -365,8 +505,18 @@ function start() {
     enterHall();closePanels();
     space.openMirror();if(era)$('#eras [data-era="'+era+'"]').click()
   }
+  function followLocation() {
+    const target = Z.find(z => z.ready && location.hash === '#' + z.id);
+    if (!target && location.hash !== '#map') { showCover(); return; }
+    resetOverview();
+    cover.hidden = true;
+    if (target) enterZone(target);
+  }
   $('#home').onclick=showCover;
-  $('#wear').onclick=()=>tryOn(['baroque','baroque','rococo','rococo','neo','neo'][cardI]);
+  $('#wear').onclick = () => {
+    const era = allArt[cardI]?.costumeEra;
+    if (era) tryOn(era);
+  };
   $('#catClose').onclick=()=>catalog.close();
   $('#photo').onclick=()=>{
     $('#zoomImg').src=$('#ci').src;$('#zoomImg').alt=$('#ci').alt;
@@ -385,14 +535,41 @@ function start() {
     }
   }
   $('#scale').onclick=pane.onclick=magnify;$('#zoomClose').onclick=()=>zoom.close();
+  function openCatalog(zone = null) {
+    $('#catalogTitle').textContent = (zone ? zone.name : '全館') + '作品目錄';
+    const grid = $('#grid');
+    grid.replaceChildren();
+    let previousZone;
+    allArt.forEach((a, i) => {
+      if (zone && a.zone !== zone) return;
+      if (!zone && previousZone !== a.zone) {
+        const heading = document.createElement('h3');
+        heading.textContent = a.zone.name + '　' + a.zone.def.sub;
+        grid.append(heading);
+        previousZone = a.zone;
+      }
+      const tile = document.createElement('button');
+      tile.dataset.art = a.id;
+      tile.innerHTML = '<img alt=""><strong>' + esc(a.title) + '</strong><small>' +
+        esc(a.artist) + '<span class="divider">　·　</span><span>' + esc(a.year) + '</span></small>';
+      tile.querySelector('img').src = Exhibit.asset(a.img);
+      tile.onclick = () => openWork(i);
+      grid.append(tile);
+    });
+    if (zone && !grid.childElementCount) {
+      const note = document.createElement('p');
+      note.textContent = zone.name + '尚未收錄作品。';
+      grid.append(note);
+    }
+    catalog.showModal();
+    catalog.scrollTop = 0;
+  }
   function prepareGallery(){
     selectCover = window.mountExhibitionCover({
       zones: Z,
       enter(z) {
         if (!z.ready) return;
-        cover.hidden=true;
-        applyOverview();
-        flyIn(z,matchMedia('(prefers-reduced-motion: reduce)').matches);
+        enterZone(z, { zoomFrom: 'cover' });
       },
       openArt(id) {
         const i=allArt.findIndex(a=>a.id===id);
@@ -401,15 +578,9 @@ function start() {
         return true;
       },
       mirror: () => tryOn('rococo'),
-      showMap() {cover.hidden=true;applyOverview();}
+      showMap
     });
-    allArt.forEach((a,i)=>{
-      const tile=document.createElement('button');
-      tile.innerHTML='<img alt="" src="'+Exhibit.asset(a.img)+'"><strong>'+esc(a.title)+'</strong><small>'+esc(a.artist)+'　·　'+esc(a.year)+'</small>';
-      tile.onclick=()=>openWork(i);$('#grid').appendChild(tile);
-    });
-    document.querySelectorAll('[data-catalog]').forEach(b=>b.onclick=()=>catalog.showModal());
-    if(location.hash==='#map'||Z.some(z=>z.ready && location.hash==='#'+z.id))cover.hidden=true;
+    document.querySelectorAll('[data-catalog]').forEach(b => b.onclick = () => openCatalog());
   }
   document.addEventListener('keydown',e=>{
     if(zoom.open||catalog.open||!cover.hidden||!$('#mp')?.hidden)return;
@@ -428,9 +599,30 @@ function start() {
   });
   const text = LAYOUT.title + (LAYOUT.subtitle || '') + Z.map(z => z.name + (z.def ? (z.def.sub || '') + (z.def.fontText || '') + (z.def.art || []).map(a => a.title + a.artist + a.year + (a.tag || '')).join('') : '')).join('') + '籌備中點擊看介紹0123456789';
   const fontsReady = document.fonts ? Promise.race([Promise.all(['700 40px "Noto Serif TC"', '500 40px "Noto Serif TC"', '400 20px "Noto Sans TC"', '500 20px "Noto Sans TC"', '700 20px "Noto Sans TC"'].map(f => document.fonts.load(f, text))), new Promise(r => setTimeout(r, 3500))]).catch(() => {}) : Promise.resolve();
-  const loadImg = src => new Promise(r => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = Exhibit.asset(src); });
+  const loadImg = src => new Promise((resolve, reject) => {
+    const im = new Image();
+    const missing = () => reject(new Error('無法載入圖版 ' + src + '。請確認圖片檔案完整，離線版請重新執行 python build.py。'));
+    im.onload = async () => {
+      // 只縮小 GPU 貼圖。詳情、目錄及放大檢視仍會讀取原圖。
+      const scale = Math.min(1, 1536 / Math.max(im.naturalWidth, im.naturalHeight));
+      if (scale < 1 && window.createImageBitmap && R.capabilities.isWebGL2) {
+        try {
+          const bitmap = await createImageBitmap(im, {
+            imageOrientation: 'flipY', resizeQuality: 'high',
+            resizeWidth: Math.round(im.naturalWidth * scale), resizeHeight: Math.round(im.naturalHeight * scale)
+          });
+          resolve(bitmap); return;
+        } catch { /* 舊版瀏覽器沿用原圖 */ }
+      }
+      resolve(im);
+    };
+    im.onerror = missing;
+    const url = Exhibit.asset(src);
+    if (location.protocol === 'file:' && !url.startsWith('data:image/')) return missing();
+    im.src = url;
+  });
   const jobs = Z.filter(z => z.ready).map(z => Promise.all((z.def.art || []).map(a => loadImg(a.img))));
-  Promise.all([Promise.all(jobs), fontsReady]).then(([imgsPerZone]) => {
+  await Promise.all([Promise.all(jobs), fontsReady]).then(([imgsPerZone]) => {
     let k = 0;
     Z.forEach(z => {
       if (!z.ready) { placeholder(z); return; }
@@ -461,11 +653,17 @@ function start() {
       (d.art || []).forEach((a, i) => buildArt(z, a, i, imgs[i]));
       if (d.build) d.build(makeCtx(z));
     });
-    prepareGallery(); const h = location.hash.slice(1), z0 = Z.find(z => z.ready && z.id === h);
-    if (z0) { applyOverview(); flyIn(z0, true); } else setUI();
+    prepareGallery();
+    if (location.hash) followLocation(); else setUI();
+    // 在首頁顯示時先處理首個全館畫面，避免按下「走進展廳」才編譯材質、上傳貼圖。
+    if (!cover.hidden) {
+      applyOverview();
+      frameFns.forEach(fn => fn(performance.now(), 0));
+      R.render(scene, cam);
+    }
     requestAnimationFrame(loop);
     const ld = $('#loader'); ld.style.opacity = 0; setTimeout(() => ld.remove(), 700);
   });
-  addEventListener('hashchange', () => { const z = Z.find(z => z.ready && '#' + z.id === location.hash); if (z && mode === 'overview') flyIn(z); else if (!z && mode === 'inside') flyOut(); });
+  addEventListener('hashchange', followLocation);
 }
 })();

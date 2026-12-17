@@ -9,11 +9,10 @@
    ===================================================================== */
 window.EXHIBIT_LAYOUT = {
   title: '全館地圖',
-  subtitle: '第一至三展區開放・第四展區試展',
+  subtitle: '西元前至 20 世紀初',
   zones: [
     { id: 'zone-1', name: '第一展區', period: '西元前至 16 世紀', origin: [-8.35, 19.25], size: [28.7, 18.5] },
     { id: 'zone-2', name: '第二展區', period: '17 至 19 世紀前期', origin: [0, 0],    size: [12, 20] },
-    { id: 'zone-3', name: '第三展區', period: '19 世紀後期至 20 世紀初', origin: [-14.35, 0], size: [16.7, 20] },
-    { id: 'zone-4', name: '第四展區', period: '20 至 21 世紀', origin: [-31.7, 9.25], size: [18, 38.5] }
+    { id: 'zone-3', name: '第三展區', period: '19 世紀後期至 20 世紀初', origin: [-14.35, 0], size: [16.7, 20] }
   ]
 };

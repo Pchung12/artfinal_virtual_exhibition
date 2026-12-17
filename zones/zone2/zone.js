@@ -7,7 +7,7 @@
 (function () {
 const PI = Math.PI;
 const M2 = window.Zone2Mirror, ERA = M2.ERA, MS = M2.state;
-const era = k => ({ tag: ERA[k].name, tagSub: ERA[k].range, color: ERA[k].col });
+const era = k => ({ costumeEra: k, tag: ERA[k].name, tagSub: ERA[k].range, color: ERA[k].col });
 const IMG = 'zones/zone2/img/';
 
 Exhibit.zone('zone-2', {
@@ -34,7 +34,7 @@ Exhibit.zone('zone-2', {
   /* 走路時可以穿過的開口（點到隔牆另一邊時會從這裡繞） */
   portals: [[0, -5.5]],
 
-  /* 視角：label 會變成右上角的按鈕；yaw 0＝面向北，π/2＝面向西，-π/2＝面向東 */
+  /* 預設全景、入口與試衣鏡的位置。yaw 0＝面向北，π/2＝面向西，-π/2＝面向東 */
   views: {
     hall:     { label: '展廳中央', x: 0, z: 2.5, yaw: 0, pitch: -.03 },
     entrance: { label: '入口', x: 3.7, z: 9, yaw: 0, pitch: -.02 },
@@ -44,22 +44,22 @@ Exhibit.zone('zone-2', {
   /* 畫作：pos＝掛的位置 [x, z]（牆面往內約 0.2 公尺），face＝畫面朝向（E 朝東、W 朝西、N 朝北、S 朝南），w＝畫框內寬（公尺） */
   art: [
     { id: 'paris', img: IMG + 'paris.jpg', pos: [5.8, 5.2], face: 'W', w: 3.8, ...era('baroque'),
-      title: '帕里斯的評判', titleEn: 'The Judgement of Paris', artist: '魯本斯', artistEn: 'Peter Paul Rubens', year: '約 1638–1639', size: '199 × 379 cm', location: '西班牙馬德里・普拉多博物館',
+      title: '帕里斯的評判', titleEn: 'The Judgement of Paris', artist: '彼得・保羅・魯本斯', artistEn: 'Peter Paul Rubens', year: '1638', period: '巴洛克（法蘭德斯）', medium: '布面油畫', size: '199 × 381 cm', location: '馬德里普拉多美術館',
       desc: '特洛伊王子帕里斯要把金蘋果判給最美的女神。魯本斯以豐腴的肉體、溫暖的光與流動的構圖，展現巴洛克的戲劇性與感官之美。' },
     { id: 'milkmaid', img: IMG + 'milkmaid.jpg', pos: [0, 9.8], face: 'N', w: 1.3, ...era('baroque'),
-      title: '倒牛奶的女僕', titleEn: 'The Milkmaid', artist: '維梅爾', artistEn: 'Johannes Vermeer', year: '約 1657–1658', size: '45.5 × 41 cm', location: '荷蘭阿姆斯特丹・國家博物館',
+      title: '倒牛奶的女僕', titleEn: 'The Milkmaid', artist: '約翰尼斯・維梅爾', artistEn: 'Johannes Vermeer', year: '約1657–1660', period: '荷蘭黃金時代', medium: '布面油畫', size: '45.5 × 41 cm', location: '阿姆斯特丹國家博物館',
       desc: '光線從左側窗戶灑入，女僕專注地倒著牛奶。維梅爾把日常勞動畫得安靜而莊重，是荷蘭黃金時代風俗畫的代表。' },
     { id: 'swing', img: IMG + 'swing.jpg', pos: [-5.8, 3.2], face: 'E', w: 1.3, ...era('rococo'),
-      title: '鞦韆', titleEn: 'The Swing', artist: '福拉哥納爾', artistEn: 'Jean-Honoré Fragonard', year: '1767', size: '81 × 64.2 cm', location: '英國倫敦・華勒斯典藏館',
+      title: '鞦韆', titleEn: 'The Swing', artist: '讓-歐諾黑・福拉哥納爾', artistEn: 'Jean-Honoré Fragonard', year: '約1767–1768', period: '洛可可', medium: '布面油畫', size: '81 × 64.2 cm', location: '倫敦華勒斯典藏館',
       desc: '粉紅裙的少女在林間盪鞦韆，鞋子飛向空中。畫面輕盈、甜美又帶點調情意味，是洛可可最具代表性的作品之一。' },
     { id: 'pompadour', img: IMG + 'pompadour.jpg', pos: [-5.8, .2], face: 'E', w: 1.6, ...era('rococo'),
-      title: '龐巴度夫人', titleEn: 'Madame de Pompadour', artist: '布雪', artistEn: 'François Boucher', year: '1756', size: '201 × 157 cm', location: '德國慕尼黑・老繪畫陳列館',
+      title: '龐巴度夫人', titleEn: 'Madame de Pompadour', artist: '法蘭索瓦・布雪', artistEn: 'François Boucher', year: '1756', period: '洛可可', medium: '布面油畫', size: '201 × 157 cm', location: '慕尼黑老繪畫陳列館',
       desc: '路易十五的寵姬、也是藝術贊助者的龐巴度夫人，穿著綴滿玫瑰的綠色綢緞禮服、手持書本，展現她的品味與學識。' },
     { id: 'horatii', img: IMG + 'horatii.jpg', pos: [5.8, -2.4], face: 'W', w: 4.2, ...era('neo'),
-      title: '荷拉斯兄弟之誓', titleEn: 'Oath of the Horatii', artist: '大衛', artistEn: 'Jacques-Louis David', year: '1784', size: '330 × 425 cm', location: '法國巴黎・羅浮宮',
+      title: '荷拉斯兄弟之誓', titleEn: 'Oath of the Horatii', artist: '賈克-路易・大衛', artistEn: 'Jacques-Louis David', year: '1784', period: '新古典主義', medium: '布面油畫', size: '330 × 425 cm', location: '巴黎羅浮宮',
       desc: '三兄弟向父親舉手宣誓為羅馬而戰。構圖嚴謹、線條清晰，以英雄主義與公民美德取代洛可可的享樂，是新古典主義的宣言。' },
     { id: 'odalisque', img: IMG + 'odalisque.jpg', pos: [-5.8, -3.2], face: 'E', w: 2.5, ...era('neo'),
-      title: '大宮女', titleEn: 'Grande Odalisque', artist: '安格爾', artistEn: 'Jean-Auguste-Dominique Ingres', year: '1814', size: '91 × 162 cm', location: '法國巴黎・羅浮宮',
+      title: '大宮女', titleEn: 'Grande Odalisque', artist: '安格爾', artistEn: 'Jean-Auguste-Dominique Ingres', year: '1814', period: '新古典主義', medium: '布面油畫', size: '91 × 162 cm', location: '巴黎羅浮宮',
       desc: '安格爾以刻意拉長的背脊與光滑冷靜的筆觸描繪宮女，兼具新古典的線條之美與浪漫主義的異國想像。' }
   ],
 
@@ -78,9 +78,9 @@ Exhibit.zone('zone-2', {
     /* 展區介紹：一進門（展區一入口）的右手邊，南牆、〈倒牛奶的女僕〉旁 */
     sign(3.1, 1.95, (c, W, H) => {
       c.fillStyle = '#e8e0d0'; c.fillRect(0, 0, W, H); c.fillStyle = '#1f1a14'; c.textBaseline = 'top';
-      c.font = `700 120px ${SERIF}`; c.fillText('展區二', 70, 70); c.font = `500 56px ${SERIF}`; c.fillStyle = '#5a4a36'; c.fillText('巴洛克・洛可可・新古典', 72, 220);
+      c.font = `700 120px ${SERIF}`; c.fillText('第二展區', 70, 70); c.font = `500 56px ${SERIF}`; c.fillStyle = '#5a4a36'; c.fillText('17 至 19 世紀前期', 72, 220);
       c.font = `400 38px ${SANS}`; c.fillStyle = '#2b241c';
-      ['從巴洛克的戲劇光影，', '到洛可可的粉彩輕盈，', '再到新古典的理性秩序——', '六件作品，看見十七至十九世紀初', '歐洲品味的轉變。'].forEach((s, i) => c.fillText(s, 72, 310 + i * 52));
+      ['巴洛克、洛可可到新古典，畫中的她', '是女神、女僕、宮廷寵姬，也是異國宮女。', '這些形象滿足了誰的想像？', '又是誰出資、收藏，決定她的模樣？', '六件作品，看見凝視如何隨品味改變。'].forEach((s, i) => c.fillText(s, 72, 310 + i * 52, W - 130));
     }, [-3.7, 1.75, 9.84], PI);
 
     /* 時代軸（隔牆右段，面向主展廳） */
@@ -154,7 +154,7 @@ Exhibit.zone('zone-2', {
 </div>`);
     const $ = s => document.querySelector(s), mp = $('#mp'), mc = $('#mc'), mctx = mc.getContext('2d');
     let touched = false, lastCycle = performance.now(), cycle = 0, stream = null;
-    function redraw() { M2.draw(tex.userData.c, 512, 880); tex.needsUpdate = true; if (!mp.hidden) M2.draw(mctx, mc.width, mc.height); }
+    function redraw() { M2.draw(tex.userData.c, 512, 880); tex.needsUpdate = true; ctx.invalidate(); if (!mp.hidden) M2.draw(mctx, mc.width, mc.height); }
     function change(k, v, user) { if (user) touched = true; if (MS[k] === v) return; MS.prev = { era: MS.era, g: MS.g }; MS[k] = v; MS.t0 = performance.now(); MS.p = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0; drawBtns(); sync(); if (MS.p===1) redraw(); }
     function setEra(e, user) { change('era', e, user); }
     function sync() {
@@ -168,6 +168,7 @@ Exhibit.zone('zone-2', {
     function openMirror() { touched = true; $('.mbox').scrollTop = 0; $('#toast').style.opacity=0; $('#card').hidden = true; mp.hidden = false; sync(); M2.draw(mctx, mc.width, mc.height); $('#mx').focus({preventScroll:true}); }
     /* 沒人操作時自動輪播各時代 */
     ctx.onFrame(now => {
+      if (!ctx.isActive() && mp.hidden) { lastCycle = now; return; }
       if (!touched && !matchMedia('(prefers-reduced-motion: reduce)').matches && MS.p >= 1 && now - lastCycle > 6500) { lastCycle = now; cycle++; const nx = ['modern', 'baroque', 'rococo', 'neo'][cycle % 4]; MS.prev = { era: MS.era, g: MS.g }; if (nx === 'modern') MS.g = MS.g === 'f' ? 'm' : 'f'; MS.era = nx; MS.t0 = now; MS.p = 0; drawBtns(); sync(); }
       if (MS.p < 1) { MS.p = Math.min(1, Math.max(0,now - MS.t0) / 800); redraw(); } else if (MS.face && MS.face.live) redraw();
     });

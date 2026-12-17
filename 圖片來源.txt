@@ -9,3 +9,22 @@
 10 https://upload.wikimedia.org/wikipedia/commons/e/ec/Mona_Lisa%2C_by_Leonardo_da_Vinci%2C_from_C2RMF_retouched.jpg
 4 https://upload.wikimedia.org/wikipedia/commons/5/57/Giotto%2C_1267_Around-1337_-_Maest%C3%A0_-_Google_Art_Project.jpg
 6 https://upload.wikimedia.org/wikipedia/commons/0/04/Magnificat_Madonna_-_Botticelli_%28uffici%29_b.jpg
+
+
+高解析度替換圖版（依展區排列）
+第一區第 9 件沿用原首頁 zones/covers/ermine.jpg，第三區第 6 件與首頁共用 zones/covers/adele.jpg。
+zones/first/1.jpg  https://upload.wikimedia.org/wikipedia/commons/thumb/6/6f/Sandro_Botticelli_-_La_nascita_di_Venere_-_Google_Art_Project.jpg/1920px-Sandro_Botticelli_-_La_nascita_di_Venere_-_Google_Art_Project.jpg
+zones/first/3.jpg  https://upload.wikimedia.org/wikipedia/commons/thumb/2/25/Sandro_Botticelli_-_La_Primavera_-_Google_Art_Project.jpg/1920px-Sandro_Botticelli_-_La_Primavera_-_Google_Art_Project.jpg
+zones/first/5.jpg  https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/Raphael_-_The_Sistine_Madonna_-_Google_Art_Project.jpg/1280px-Raphael_-_The_Sistine_Madonna_-_Google_Art_Project.jpg
+zones/first/7.jpg  https://upload.wikimedia.org/wikipedia/commons/thumb/3/36/Hugo_van_der_Goes_-_The_Fall_of_Man_and_The_Lamentation_-_Google_Art_Project.jpg/1280px-Hugo_van_der_Goes_-_The_Fall_of_Man_and_The_Lamentation_-_Google_Art_Project.jpg
+zones/first/11.jpg  https://upload.wikimedia.org/wikipedia/commons/thumb/5/56/Self-portrait_at_the_Easel_Painting_a_Devotional_Panel_by_Sofonisba_Anguissola.jpg/1280px-Self-portrait_at_the_Easel_Painting_a_Devotional_Panel_by_Sofonisba_Anguissola.jpg
+zones/zone2/img/paris.jpg  https://upload.wikimedia.org/wikipedia/commons/thumb/0/0e/Peter_Paul_Rubens_115.jpg/1920px-Peter_Paul_Rubens_115.jpg
+zones/zone2/img/milkmaid.jpg  https://upload.wikimedia.org/wikipedia/commons/thumb/a/a8/Vermeer_-_The_Milkmaid.jpg/1280px-Vermeer_-_The_Milkmaid.jpg
+zones/zone2/img/pompadour.jpg  https://upload.wikimedia.org/wikipedia/commons/4/4c/Boucher_Marquise_de_Pompadour_1756.jpg
+zones/zone2/img/swing.jpg  https://upload.wikimedia.org/wikipedia/commons/thumb/4/43/Joean_Honor%C3%A9_Fragonard_-_The_Swing.jpg/1280px-Joean_Honor%C3%A9_Fragonard_-_The_Swing.jpg
+zones/zone3/3.jpg  https://upload.wikimedia.org/wikipedia/commons/7/7c/Salome_Dancing_before_Herod_by_Gustave_Moreau.jpg
+zones/zone3/5.jpg  https://uploads2.wikiart.org/00492/images/pablo-picasso/les-demoiselles-d-avignon-1907.jpg
+zones/covers/adele.jpg  https://upload.wikimedia.org/wikipedia/commons/thumb/c/c7/Gustav_Klimt_-_Portr%C3%A4t_der_Adele_Bloch-Bauer_I_(1907).jpg/1920px-Gustav_Klimt_-_Portr%C3%A4t_der_Adele_Bloch-Bauer_I_(1907).jpg
+zones/zone3/1.jpg  https://upload.wikimedia.org/wikipedia/commons/thumb/c/ca/Edouard_Manet_-_Olympia_-_Google_Art_Project.jpg/1920px-Edouard_Manet_-_Olympia_-_Google_Art_Project.jpg
+zones/zone3/2.jpg  https://upload.wikimedia.org/wikipedia/commons/thumb/8/87/Mary_Stevenson_Cassatt_-_In_the_Loge_-_Google_Art_Project.jpg/1280px-Mary_Stevenson_Cassatt_-_In_the_Loge_-_Google_Art_Project.jpg
+zones/zone3/4.jpg  https://upload.wikimedia.org/wikipedia/commons/thumb/a/a5/Suzanne_Valadon_-_La_chambre_bleue_(1923,_Centre_Pompidou).jpg/1920px-Suzanne_Valadon_-_La_chambre_bleue_(1923,_Centre_Pompidou).jpg
