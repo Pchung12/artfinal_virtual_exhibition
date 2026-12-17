@@ -62,6 +62,7 @@ async function init() {
   if (!window.THREE) { $('#lmsg').textContent = '3D 函式庫載入失敗，請確認展覽檔案完整後重新整理。'; return; }
   if (!LAYOUT) { $('#lmsg').textContent = '找不到 layout.js。'; return; }
   document.title = '凝視、慾望與權力｜藝術史中的女性形象建構';
+  const coversReady = window.prepareCovers();
 
   /* ---------- 基本場景 ---------- */
   let R;
@@ -198,10 +199,10 @@ async function init() {
     return { pos: V3(O.t.x + r * Math.sin(O.phi) * Math.sin(O.theta), r * Math.cos(O.phi), O.t.z + r * Math.sin(O.phi) * Math.cos(O.theta)), tgt: O.t.clone() };
   }
   function applyOverview() { const p = ovPose(); cam.position.copy(p.pos); cam.lookAt(p.tgt); if (cam.fov !== 50) { cam.fov = 50; cam.updateProjectionMatrix(); } }
-  function viewFov() {
+  function viewFov(fov = V.fov) {
     // 直式螢幕保留足夠的水平視角，避免裁掉畫框兩側。
     const width = Math.min(1, cam.aspect / .96);
-    return Math.min(112, 360 / PI * Math.atan(Math.tan(V.fov * PI / 360) / width));
+    return Math.min(112, 360 / PI * Math.atan(Math.tan(fov * PI / 360) / width));
   }
   function applyView() {
     cam.position.copy(V.pos);
@@ -329,11 +330,12 @@ async function init() {
   function stepArt(k) { const a = allArt[cardI], same = allArt.filter(b => b.zone === a.zone); const n = same[(same.indexOf(a) + k + same.length) % same.length]; focusArt(allArt.indexOf(n)); }
   $('#cx').addEventListener('click', () => { $('#card').hidden = true; });
   $('#cp').addEventListener('click', () => stepArt(-1)); $('#cnx').addEventListener('click', () => stepArt(1));
-  function enterZone(z, { zoomFrom, onArrival } = {}) {
+  function enterZone(z, { zoomFrom, onArrival, work } = {}) {
     if (mode === 'flying') return;
-    if (z.def.art?.some(a => a.previewTexture)) {
+    const required = work ? [work] : visibleAtEntry(z);
+    if (required.some(a => a.previewTexture)) {
       stopNavigation();
-      waiting = { zone: z, resume: () => enterZone(z, { zoomFrom, onArrival }) };
+      waiting = { zone: z, required, resume: () => enterZone(z, { zoomFrom, onArrival, work }) };
       waitDialog.showModal();
       loadZoneImages(z);
       checkEntry();
@@ -517,7 +519,7 @@ async function init() {
   function openWork(i){
     catalog.close();
     if(cur!==allArt[i].zone || mode!=='inside'){
-      enterZone(allArt[i].zone, { onArrival: () => focusArt(i) });
+      enterZone(allArt[i].zone, { work: allArt[i], onArrival: () => focusArt(i) });
       return;
     }
     focusArt(i);
@@ -646,10 +648,32 @@ async function init() {
   });
   // 首頁與館內共用下載佇列。切區不重複請求已在傳輸的圖版。
   const inFlight = new Set();
-  // 各展區從起始視角會先看到的作品。
-  const firstLook = new Set(['first1', 'horatii', 'odalisque', 'third1', 'third2']);
+  // 用進場鏡頭檢查畫面範圍與牆面遮擋，包含只露出部分的畫作。
+  function visibleAtEntry(zone) {
+    if (!previews) return [];
+    const d = zone.def, s = d.views[d.start || Object.keys(d.views)[0]];
+    const eye = W2(zone, s.x, s.z);
+    const camera = new THREE.PerspectiveCamera(viewFov(60), cam.aspect, .05, 1200);
+    camera.position.copy(eye);
+    camera.lookAt(eye.clone().add(dirOf(s.yaw || 0, s.pitch || 0)));
+    camera.updateMatrixWorld();
+    const sight = new THREE.Raycaster();
+    return (d.art || []).filter(a => {
+      if (eye.clone().sub(a.center).dot(a.n) <= 0) return false;
+      const point = a.center.clone().addScaledVector(a.n, .044);
+      for (const t of [0, -.499, .499, -.25, .25]) {
+        const target = point.clone().add(V3(a.n.z, 0, -a.n.x).multiplyScalar(t * a.w));
+        const p = target.clone().project(camera);
+        if (Math.abs(p.x) > 1 || Math.abs(p.y) > 1 || Math.abs(p.z) > 1) continue;
+        sight.far = eye.distanceTo(target) - .01;
+        sight.set(eye, target.sub(eye).normalize());
+        if (!sight.intersectObjects(walls, false).length) return true;
+      }
+      return false;
+    });
+  }
   const waitDialog = $('#zoneWait');
-  let queue = [], priorityZone, waiting = null;
+  let queue = [], priorityZone, waiting = null, urgent = new Set();
   waitDialog.addEventListener('close', () => {
     if (waitDialog.open || !waiting) return;
     waiting = null;
@@ -661,8 +685,7 @@ async function init() {
   };
   function checkEntry() {
     if (!waiting || !waitDialog.open) return;
-    const {zone, resume} = waiting;
-    const art = zone.def.art;
+    const {zone, resume, required: art} = waiting;
     const missing = art.filter(a => a.previewTexture);
     if (!missing.length) {
       waiting = null;
@@ -681,19 +704,24 @@ async function init() {
     if (!previews) return;
     priorityZone = zone;
     const next = route[(route.indexOf(zone) + 1) % route.length];
-    const rank = a => (a.zone === zone ? 0 : a.zone === next ? 2 : 4) + (firstLook.has(a.id) ? 0 : 1);
+    urgent = new Set(waiting?.zone === zone ? waiting.required : visibleAtEntry(zone));
+    const upcoming = new Set(visibleAtEntry(next));
+    const rank = a => urgent.has(a) ? 0 : a.zone === zone ? 1 : upcoming.has(a) ? 2 : a.zone === next ? 3 : 4;
     queue = allArt.filter(a => a.previewTexture && !inFlight.has(a))
       .sort((a, b) => rank(a) - rank(b));
     pumpImages();
   }
   function pumpImages() {
     while (queue.length) {
+      const foreground = urgent.has(queue[0]);
       const local = queue[0].zone === priorityZone;
-      if (!local && !cur) return;
-      if (inFlight.size >= (local ? 3 : 1)) return;
+      if (!foreground && (!cur || waiting)) return;
+      // 先前展區的慢速請求不能佔用新入口的優先名額。
+      if (foreground ? [...inFlight].filter(a => urgent.has(a)).length >= 3
+                     : inFlight.size >= (local ? 2 : 1)) return;
       const a = queue.shift();
       inFlight.add(a);
-      loadImg(a.img, Exhibit.asset(a.img), local ? 'auto' : 'low').then(image => {
+      loadImg(a.img, Exhibit.asset(a.img), foreground ? 'high' : 'low').then(image => {
         a.previewTexture.image = image;
         a.previewTexture.needsUpdate = true;
         R.initTexture?.(a.previewTexture);
@@ -711,7 +739,7 @@ async function init() {
   }
   const jobs = Z.filter(z => z.ready).map(z => Promise.all((z.def.art || []).map(a =>
     loadImg(a.img, previews?.[a.img] || Exhibit.asset(a.img)))));
-  await Promise.all([Promise.all(jobs), fontsReady, window.prepareCovers()]).then(([imgsPerZone]) => {
+  await Promise.all([Promise.all(jobs), fontsReady, coversReady]).then(([imgsPerZone]) => {
     let k = 0;
     Z.forEach(z => {
       if (!z.ready) { placeholder(z); return; }
@@ -742,6 +770,7 @@ async function init() {
       (d.art || []).forEach((a, i) => buildArt(z, a, i, imgs[i]));
       if (d.build) d.build(makeCtx(z));
     });
+    scene.updateMatrixWorld(true);
     prepareGallery();
     if (location.hash) followLocation(); else setUI();
     // 在首頁顯示時先處理首個全館畫面，避免按下「走進展廳」才編譯材質、上傳貼圖。

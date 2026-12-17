@@ -15,22 +15,24 @@
     }
   };
   const $ = sel => document.querySelector(sel);
+  async function loadCover(a, priority) {
+    const image = new Image();
+    image.fetchPriority = priority;
+    image.src = Exhibit.asset(a.img);
+    try { await image.decode(); }
+    catch {
+      if (location.protocol === 'file:') throw new Error('無法讀取封面圖版');
+      image.src = a.img;
+      await image.decode();
+    }
+    a.cover = image;
+  }
   window.prepareCovers = async () => {
-    const covers = Object.values(picks);
-    let ready = 0;
-    await Promise.all(covers.map(async a => {
-      const image = new Image();
-      image.fetchPriority = 'high';
-      image.src = Exhibit.asset(a.img);
-      try { await image.decode(); }
-      catch {
-        if (location.protocol === 'file:') throw new Error('無法讀取封面圖版');
-        image.src = a.img;
-        await image.decode();
-      }
-      a.cover = image;
-      $('#lmsg').textContent = '準備封面　' + (++ready) + ' / ' + covers.length;
-    }));
+    const [first, ...rest] = Object.values(picks);
+    await loadCover(first, 'high');
+    for (const a of rest) {
+      a.loading = loadCover(a, 'low').catch(() => { a.loading = null; });
+    }
   };
   window.mountExhibitionCover = function ({zones, enter, openArt, mirror, showMap, preload}) {
   const cover = $('#cover'), hero = $('#hero'), caption = $('#caption');
@@ -54,10 +56,21 @@
     caption.textContent = a ? a.artist + '〈' + a.title + '〉' : '';
     hero.alt = a ? a.title + '（局部）' : '';
     if (a) {
-      hero.src = a.cover.src;
       if (!cover.hidden && !location.hash) preload(z);
-      if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
-        hero.animate([{opacity:.35},{opacity:1}],{duration:300});
+      const display = () => {
+        if (cover.dataset.zone !== z.id) return;
+        caption.textContent = a.artist + '〈' + a.title + '〉';
+        hero.src = a.cover?.src || window.EXHIBIT_PREVIEWS?.[a.img] || Exhibit.asset(a.img);
+        hero.hidden = false;
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+          hero.animate([{opacity:.35},{opacity:1}],{duration:300});
+      };
+      if (a.cover) display();
+      else {
+        caption.textContent = '正在載入〈' + a.title + '〉…';
+        hero.hidden = true;
+        (a.loading || loadCover(a, 'high')).then(display, display);
+      }
     } else hero.removeAttribute('src');
   }
   function inspect() {
