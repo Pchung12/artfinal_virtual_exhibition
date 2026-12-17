@@ -36,7 +36,7 @@ window.mountExhibitionCover = function ({zones, enter, openArt, mirror, showMap}
     caption.textContent = a ? a.artist + '〈' + a.title + '〉' : '';
     hero.alt = a ? a.title + '（局部）' : '';
     if (a) {
-      hero.src = Exhibit.asset(a.img);
+      if (!cover.hidden) Exhibit.showImage(hero, a.img);
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
         hero.animate([{opacity:.35},{opacity:1}],{duration:300});
     } else hero.removeAttribute('src');

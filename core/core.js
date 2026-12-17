@@ -11,12 +11,25 @@ const PI = Math.PI;
 const SERIF = '"Noto Serif TC","Songti TC","PMingLiU",serif';
 const SANS = '"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif';
 const defs = {};
+const previews = location.protocol === 'file:' ? null : window.EXHIBIT_PREVIEWS;
 const Exhibit = window.Exhibit = {
   SERIF, SANS,
   /** 註冊一個展區。id 要和 layout.js 裡的 id 一樣。 */
   zone(id, def) { defs[id] = def; },
   /** 取得圖片網址（打包成單一檔案時會換成內嵌圖片）。 */
-  asset(p) { return (window.EXHIBIT_ASSETS && window.EXHIBIT_ASSETS[p]) || p; },
+  asset(p) { return window.EXHIBIT_ASSETS?.[p] || (previews?.[p] ? 'web/' + p + '.webp' : p); },
+  showImage(el, path) {
+    const url = Exhibit.asset(path);
+    el.dataset.artPath = path;
+    if (!previews?.[path]) { el.src = url; return; }
+    el.src = previews[path];
+    const image = new Image();
+    image.fetchPriority = 'high';
+    image.onload = () => {
+      if (el.dataset.artPath === path) el.src = url;
+    };
+    image.src = url;
+  },
   /** 在畫面上方顯示一行提示。 */
   toast(msg) { toast(msg); },
   start
@@ -135,6 +148,7 @@ async function init() {
     const F = { E: [1, 0, PI / 2], W: [-1, 0, -PI / 2], N: [0, -1, PI], S: [0, 1, 0] }[a.face || 'S'];
     const g = new THREE.Group();
     const tex = new THREE.Texture(im); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = ANISO; tex.needsUpdate = true;
+    if (previews?.[a.img]) a.previewTexture = tex;
     g.add(new THREE.Mesh(new THREE.BoxGeometry(a.w + .22, a.h + .22, .08), goldM));
     g.add(new THREE.Mesh(new THREE.BoxGeometry(a.w + .05, a.h + .05, .084), M('#231b12')));
     const pic = new THREE.Mesh(new THREE.PlaneGeometry(a.w, a.h), new THREE.MeshStandardMaterial({ map: tex, roughness: .78, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: .22 })); pic.position.z = .044; g.add(pic);
@@ -253,6 +267,7 @@ async function init() {
     if (z) {
       cover.hidden = true;
       if (cover.dataset.zone !== z.id) selectCover?.(z.id);
+      loadZoneImages(z);
       if (location.hash !== '#' + z.id) history.replaceState(null, '', '#' + z.id);
     }
     invalidate();
@@ -283,7 +298,7 @@ async function init() {
   function showCard(i) {
     const a = allArt[i]; cardI = i;
     $('#wear').hidden = !a.costumeEra;
-    $('#ci').src = Exhibit.asset(a.img); $('#ci').alt = a.title;
+    Exhibit.showImage($('#ci'), a.img); $('#ci').alt = a.title;
     $('#ce').textContent = [a.zone.name, a.tag].filter(Boolean).join('・'); $('#ce').style.setProperty('--c', a.color || '#c9a35c');
     $('#look').textContent=a.question || questions[a.id] || ''; $('#look').hidden=!$('#look').textContent; $('.cb').scrollTop=0; $('#ct').textContent = a.title; $('#cen').textContent = a.titleEn || '';
     // 欄位名稱與組內簡報一致，各展區作品卡使用同一套順序。
@@ -486,6 +501,7 @@ async function init() {
     resetOverview();
     if (location.hash) history.replaceState(null, '', location.pathname + location.search);
     cover.hidden = false;
+    selectCover?.(cover.dataset.zone);
     $('#nextSlide').focus({preventScroll:true});
   }
   function showMap() {
@@ -519,7 +535,7 @@ async function init() {
   };
   $('#catClose').onclick=()=>catalog.close();
   $('#photo').onclick=()=>{
-    $('#zoomImg').src=$('#ci').src;$('#zoomImg').alt=$('#ci').alt;
+    Exhibit.showImage($('#zoomImg'), allArt[cardI].img);$('#zoomImg').alt=$('#ci').alt;
     pane.classList.remove('big');$('#scale').textContent='放大細節 ＋';zoom.showModal();
   };
   function magnify(e){
@@ -552,7 +568,7 @@ async function init() {
       tile.dataset.art = a.id;
       tile.innerHTML = '<img alt=""><strong>' + esc(a.title) + '</strong><small>' +
         esc(a.artist) + '<span class="divider">　·　</span><span>' + esc(a.year) + '</span></small>';
-      tile.querySelector('img').src = Exhibit.asset(a.img);
+      tile.querySelector('img').src = previews?.[a.img] || Exhibit.asset(a.img);
       tile.onclick = () => openWork(i);
       grid.append(tile);
     });
@@ -599,8 +615,9 @@ async function init() {
   });
   const text = LAYOUT.title + (LAYOUT.subtitle || '') + Z.map(z => z.name + (z.def ? (z.def.sub || '') + (z.def.fontText || '') + (z.def.art || []).map(a => a.title + a.artist + a.year + (a.tag || '')).join('') : '')).join('') + '籌備中點擊看介紹0123456789';
   const fontsReady = document.fonts ? Promise.race([Promise.all(['700 40px "Noto Serif TC"', '500 40px "Noto Serif TC"', '400 20px "Noto Sans TC"', '500 20px "Noto Sans TC"', '700 20px "Noto Sans TC"'].map(f => document.fonts.load(f, text))), new Promise(r => setTimeout(r, 3500))]).catch(() => {}) : Promise.resolve();
-  const loadImg = src => new Promise((resolve, reject) => {
+  const loadImg = (src, url = Exhibit.asset(src), priority = 'auto') => new Promise((resolve, reject) => {
     const im = new Image();
+    im.fetchPriority = priority;
     const missing = () => reject(new Error('無法載入圖版 ' + src + '。請確認圖片檔案完整，離線版請重新執行 python build.py。'));
     im.onload = async () => {
       // 只縮小 GPU 貼圖。詳情、目錄及放大檢視仍會讀取原圖。
@@ -617,11 +634,40 @@ async function init() {
       resolve(im);
     };
     im.onerror = missing;
-    const url = Exhibit.asset(src);
     if (location.protocol === 'file:' && !url.startsWith('data:image/')) return missing();
     im.src = url;
   });
-  const jobs = Z.filter(z => z.ready).map(z => Promise.all((z.def.art || []).map(a => loadImg(a.img))));
+  // 切區時重排尚未下載的圖版。當區最多同時載入三張，其他區每次一張。
+  const inFlight = new Set();
+  let queue = [];
+  function loadZoneImages(zone) {
+    if (!previews) return;
+    queue = allArt.filter(a => a.previewTexture && !inFlight.has(a))
+      .sort((a, b) => Number(b.zone === zone) - Number(a.zone === zone));
+    pumpImages();
+  }
+  function pumpImages() {
+    while (cur && queue.length) {
+      const local = queue[0].zone === cur;
+      if (inFlight.size >= (local ? 3 : 1)) return;
+      const a = queue.shift();
+      inFlight.add(a);
+      loadImg(a.img, Exhibit.asset(a.img), local ? 'auto' : 'low').then(image => {
+        a.previewTexture.image = image;
+        a.previewTexture.needsUpdate = true;
+        delete a.previewTexture;
+        invalidate();
+      }).catch(() => {
+        // 連線中斷時保留預覽，下一次進入展區時重試。
+        console.warn('保留預覽圖', a.img);
+      }).finally(() => {
+        inFlight.delete(a);
+        pumpImages();
+      });
+    }
+  }
+  const jobs = Z.filter(z => z.ready).map(z => Promise.all((z.def.art || []).map(a =>
+    loadImg(a.img, previews?.[a.img] || Exhibit.asset(a.img)))));
   await Promise.all([Promise.all(jobs), fontsReady]).then(([imgsPerZone]) => {
     let k = 0;
     Z.forEach(z => {

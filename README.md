@@ -22,6 +22,12 @@
 
 ## 怎麼打開
 
+### 網站與離線圖版
+
+GitHub Pages 使用 `web/previews.js` 的縮圖和 `web/zones/` 下的 WebP。進入展區後優先下載當區畫作，其他展區在背景逐張載入。網路較慢時，畫框會先顯示縮圖。
+
+更換原圖後，安裝 Pillow（`python -m pip install Pillow`），執行 `python build_web.py` 並一併提交 `web/`。網站圖版長邊最多 1600 像素。離線版另行執行 `python build.py`，直接嵌入 `zones/` 的原圖，不需要 Pillow。
+
 展示時直接雙擊 `dist/線上展覽.html` 即可。若剛從 GitHub 下載專案，請先使用方法 A 或 B。
 
 **方法 A：本機小伺服器（開發、修改時用）**

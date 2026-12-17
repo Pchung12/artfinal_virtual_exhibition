@@ -19,7 +19,9 @@ html = re.sub(r'<link rel="stylesheet" href="([^"]+)">', inline_css, html)
 
 # 2. 把本機的 <script src="..."></script> 換成內嵌程式
 def inline_js(m):
-    src = m.group(1)
+    src = m.group(1).split("?")[0]
+    if src == "web/previews.js":
+        return ""  # 離線版直接內嵌原始圖版
     if src.startswith("http"):
         return m.group(0)
     code = (ROOT / src).read_text(encoding="utf-8").replace("</script", "<\\/script")
