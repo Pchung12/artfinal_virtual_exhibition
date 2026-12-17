@@ -20,15 +20,11 @@ const Exhibit = window.Exhibit = {
   asset(p) { return window.EXHIBIT_ASSETS?.[p] || (previews?.[p] ? 'web/' + p + '.webp' : p); },
   showImage(el, path) {
     const url = Exhibit.asset(path);
-    el.dataset.artPath = path;
-    if (!previews?.[path]) { el.src = url; return; }
-    el.src = previews[path];
-    const image = new Image();
-    image.fetchPriority = 'high';
-    image.onload = () => {
-      if (el.dataset.artPath === path) el.src = url;
+    el.onerror = () => {
+      el.onerror = null;
+      if (previews?.[path]) el.src = previews[path];
     };
-    image.src = url;
+    el.src = url;
   },
   /** 在畫面上方顯示一行提示。 */
   toast(msg) { toast(msg); },
@@ -333,8 +329,16 @@ async function init() {
   function stepArt(k) { const a = allArt[cardI], same = allArt.filter(b => b.zone === a.zone); const n = same[(same.indexOf(a) + k + same.length) % same.length]; focusArt(allArt.indexOf(n)); }
   $('#cx').addEventListener('click', () => { $('#card').hidden = true; });
   $('#cp').addEventListener('click', () => stepArt(-1)); $('#cnx').addEventListener('click', () => stepArt(1));
-  function enterZone(z, { zoomFrom } = {}) {
+  function enterZone(z, { zoomFrom, onArrival } = {}) {
     if (mode === 'flying') return;
+    if (z.def.art?.some(a => a.previewTexture)) {
+      stopNavigation();
+      waiting = { zone: z, resume: () => enterZone(z, { zoomFrom, onArrival }) };
+      waitDialog.showModal();
+      loadZoneImages(z);
+      checkEntry();
+      return;
+    }
     stopNavigation();
     closePanels();
     const s = z.def.views[z.def.start || Object.keys(z.def.views)[0]];
@@ -344,6 +348,7 @@ async function init() {
       mode = 'inside';
       applyView();
       setUI();
+      onArrival?.();
       return;
     }
     applyOverview();
@@ -452,7 +457,7 @@ async function init() {
       camTw.fn(ease(r), r);
       if (r >= 1) { const d = camTw.done; camTw = null; d?.(); }
     }
-    if(!cover.hidden||catalog.open||zoom.open||document.querySelector('#coverPreview[open]'))return;keyMove(dt);
+    if(!cover.hidden||catalog.open||zoom.open||waitDialog.open||document.querySelector('#coverPreview[open]'))return;keyMove(dt);
     if (mode === 'overview') applyOverview(); else if (mode === 'inside') { applyView(); const z = zoneAt(V.pos); if (z) { setZone(z); if ($('#h1').textContent !== z.name) setUI(); } }
     frameFns.forEach(fn => fn(now, dt));
     if (!$('#card').hidden || document.querySelector('.modal:not([hidden])')) return;
@@ -487,6 +492,7 @@ async function init() {
     tip.style.opacity = 0;
   }
   function resetOverview() {
+    waiting = null;
     invalidate();
     stopNavigation();
     mode = 'overview';
@@ -508,17 +514,17 @@ async function init() {
     history.replaceState(null, '', '#map');
     followLocation();
   }
-  function enterHall(){cover.hidden=true;if(mode==='overview')enterZone(space)}
   function openWork(i){
     catalog.close();
-    cover.hidden=true;
     if(cur!==allArt[i].zone || mode!=='inside'){
-      enterZone(allArt[i].zone);
+      enterZone(allArt[i].zone, { onArrival: () => focusArt(i) });
+      return;
     }
     focusArt(i);
   }
   function tryOn(era){
-    enterHall();closePanels();
+    if(mode==='overview') return enterZone(space, { onArrival: () => tryOn(era) });
+    closePanels();
     space.openMirror();if(era)$('#eras [data-era="'+era+'"]').click()
   }
   function followLocation() {
@@ -583,6 +589,7 @@ async function init() {
   function prepareGallery(){
     selectCover = window.mountExhibitionCover({
       zones: Z,
+      preload: loadZoneImages,
       enter(z) {
         if (!z.ready) return;
         enterZone(z, { zoomFrom: 'cover' });
@@ -637,24 +644,59 @@ async function init() {
     if (location.protocol === 'file:' && !url.startsWith('data:image/')) return missing();
     im.src = url;
   });
-  // 切區時重排尚未下載的圖版。當區最多同時載入三張，其他區每次一張。
+  // 首頁與館內共用下載佇列。切區不重複請求已在傳輸的圖版。
   const inFlight = new Set();
-  let queue = [];
+  // 各展區從起始視角會先看到的作品。
+  const firstLook = new Set(['first1', 'horatii', 'odalisque', 'third1', 'third2']);
+  const waitDialog = $('#zoneWait');
+  let queue = [], priorityZone, waiting = null;
+  waitDialog.addEventListener('close', () => {
+    if (waitDialog.open || !waiting) return;
+    waiting = null;
+    if (cur) loadZoneImages(cur);
+    else if (location.hash !== '#map' && cover.hidden) showCover();
+  });
+  $('#retryZone').onclick = () => {
+    if (waiting) { loadZoneImages(waiting.zone); checkEntry(); }
+  };
+  function checkEntry() {
+    if (!waiting || !waitDialog.open) return;
+    const {zone, resume} = waiting;
+    const art = zone.def.art;
+    const missing = art.filter(a => a.previewTexture);
+    if (!missing.length) {
+      waiting = null;
+      waitDialog.close();
+      resume();
+      return;
+    }
+    const failed = missing.some(a => !inFlight.has(a) && !queue.includes(a));
+    $('#retryZone').hidden = !failed;
+    $('#zoneProgress').max = art.length;
+    $('#zoneProgress').value = art.length - missing.length;
+    $('#zoneStatus').textContent = failed ? '部分作品載入失敗，請重試' :
+      zone.name + '　準備作品 ' + (art.length - missing.length) + ' / ' + art.length;
+  }
   function loadZoneImages(zone) {
     if (!previews) return;
+    priorityZone = zone;
+    const next = route[(route.indexOf(zone) + 1) % route.length];
+    const rank = a => (a.zone === zone ? 0 : a.zone === next ? 2 : 4) + (firstLook.has(a.id) ? 0 : 1);
     queue = allArt.filter(a => a.previewTexture && !inFlight.has(a))
-      .sort((a, b) => Number(b.zone === zone) - Number(a.zone === zone));
+      .sort((a, b) => rank(a) - rank(b));
     pumpImages();
   }
   function pumpImages() {
-    while (cur && queue.length) {
-      const local = queue[0].zone === cur;
+    while (queue.length) {
+      const local = queue[0].zone === priorityZone;
+      if (!local && !cur) return;
       if (inFlight.size >= (local ? 3 : 1)) return;
       const a = queue.shift();
       inFlight.add(a);
       loadImg(a.img, Exhibit.asset(a.img), local ? 'auto' : 'low').then(image => {
         a.previewTexture.image = image;
         a.previewTexture.needsUpdate = true;
+        R.initTexture?.(a.previewTexture);
         delete a.previewTexture;
         invalidate();
       }).catch(() => {
@@ -663,12 +705,13 @@ async function init() {
       }).finally(() => {
         inFlight.delete(a);
         pumpImages();
+        checkEntry();
       });
     }
   }
   const jobs = Z.filter(z => z.ready).map(z => Promise.all((z.def.art || []).map(a =>
     loadImg(a.img, previews?.[a.img] || Exhibit.asset(a.img)))));
-  await Promise.all([Promise.all(jobs), fontsReady]).then(([imgsPerZone]) => {
+  await Promise.all([Promise.all(jobs), fontsReady, window.prepareCovers()]).then(([imgsPerZone]) => {
     let k = 0;
     Z.forEach(z => {
       if (!z.ready) { placeholder(z); return; }

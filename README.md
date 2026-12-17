@@ -24,7 +24,7 @@
 
 ### 網站與離線圖版
 
-GitHub Pages 使用 `web/previews.js` 的縮圖和 `web/zones/` 下的 WebP。進入展區後優先下載當區畫作，其他展區在背景逐張載入。網路較慢時，畫框會先顯示縮圖。
+GitHub Pages 先準備三張完整封面，並隨首頁輪播預載所選展區，優先處理入口視角的畫作。當區圖版備妥後才進場，進場動畫期間開始預載下一區。若還需等候，畫面會顯示進度，下載失敗可重試。`web/previews.js` 提供長邊 512 像素的目錄縮圖和遠景預覽。
 
 更換原圖後，安裝 Pillow（`python -m pip install Pillow`），執行 `python build_web.py` 並一併提交 `web/`。網站圖版長邊最多 1600 像素。離線版另行執行 `python build.py`，直接嵌入 `zones/` 的原圖，不需要 Pillow。
 

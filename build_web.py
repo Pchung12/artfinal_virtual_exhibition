@@ -24,9 +24,9 @@ def generate():
             image.thumbnail((1600, 1600), Image.Resampling.LANCZOS)
             image.save(target, quality=78, method=4)
             size += target.stat().st_size
-            image.thumbnail((192, 192), Image.Resampling.LANCZOS)
+            image.thumbnail((512, 512), Image.Resampling.LANCZOS)
             buffer = BytesIO()
-            image.save(buffer, "WEBP", quality=65)
+            image.save(buffer, "WEBP", quality=60)
             previews[key] = "data:image/webp;base64," + base64.b64encode(buffer.getvalue()).decode()
     manifest = WEB / "previews.js"
     manifest.write_text("window.EXHIBIT_PREVIEWS=" + json.dumps(previews, indent=1) + ";\n", encoding="utf-8")

@@ -1,5 +1,5 @@
 /* 各展區共用首頁。順序取自 layout.js，空白封面不借用其他區的圖。 */
-window.mountExhibitionCover = function ({zones, enter, openArt, mirror, showMap}) {
+(() => {
   const picks = {
     'zone-1': {
       title: '抱銀鼠的女子', artist: '李奧納多・達文西', artId: 'first9', img: 'zones/covers/ermine.jpg',
@@ -15,6 +15,24 @@ window.mountExhibitionCover = function ({zones, enter, openArt, mirror, showMap}
     }
   };
   const $ = sel => document.querySelector(sel);
+  window.prepareCovers = async () => {
+    const covers = Object.values(picks);
+    let ready = 0;
+    await Promise.all(covers.map(async a => {
+      const image = new Image();
+      image.fetchPriority = 'high';
+      image.src = Exhibit.asset(a.img);
+      try { await image.decode(); }
+      catch {
+        if (location.protocol === 'file:') throw new Error('無法讀取封面圖版');
+        image.src = a.img;
+        await image.decode();
+      }
+      a.cover = image;
+      $('#lmsg').textContent = '準備封面　' + (++ready) + ' / ' + covers.length;
+    }));
+  };
+  window.mountExhibitionCover = function ({zones, enter, openArt, mirror, showMap, preload}) {
   const cover = $('#cover'), hero = $('#hero'), caption = $('#caption');
   const preview = $('#coverPreview');
   const pad = n => String(n).padStart(2,'0');
@@ -36,7 +54,8 @@ window.mountExhibitionCover = function ({zones, enter, openArt, mirror, showMap}
     caption.textContent = a ? a.artist + '〈' + a.title + '〉' : '';
     hero.alt = a ? a.title + '（局部）' : '';
     if (a) {
-      if (!cover.hidden) Exhibit.showImage(hero, a.img);
+      hero.src = a.cover.src;
+      if (!cover.hidden && !location.hash) preload(z);
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
         hero.animate([{opacity:.35},{opacity:1}],{duration:300});
     } else hero.removeAttribute('src');
@@ -91,3 +110,4 @@ window.mountExhibitionCover = function ({zones, enter, openArt, mirror, showMap}
     if(i>=0) show(i);
   };
 };
+})();
